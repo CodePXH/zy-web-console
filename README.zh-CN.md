@@ -27,7 +27,18 @@
 
 ## 在其他机器安装
 
-前提条件：已安装 Git、Node.js、Codex CLI、Zylos，且 Zylos 已安装并启动 `web-console` 和 `comm-bridge` 服务。
+这是 Zylos 集成插件，不是可独立部署的 Zylos 程序。仅应在 Zylos 已经正常运行、且已安装 `web-console` 与 `comm-bridge` 服务的机器上安装。还需要 Git、Node.js、Codex CLI，以及该 Zylos 部署所使用的进程管理器（通常为 PM2）。
+
+修改运行中的 Zylos 文件前，请先确认工具与服务名称：
+
+```bash
+git --version
+node --version
+codex --version
+pm2 list
+```
+
+请使用 HTTPS 克隆公开仓库，无需配置 GitHub SSH Key。随后在克隆目录中执行：
 
 ```bash
 git clone https://github.com/CodePXH/zy-web-console.git
@@ -37,13 +48,20 @@ cd zy-web-console
 codex plugin marketplace add "$PWD"
 codex plugin add zylos-project-workspaces@zy-web-console
 
-# 先做只读检查；确认后再应用定制
+# 只读兼容性预检：不可跳过
 node plugins/zylos-project-workspaces/scripts/apply-overrides.mjs --check
+
+# 仅在预检无冲突时应用定制
 node plugins/zylos-project-workspaces/scripts/apply-overrides.mjs --apply
 
-# 重载受影响服务
+# 如果 pm2 list 中的名称不同，请替换为实际服务名
 pm2 reload web-console c4-dispatcher
+
+# 校验项目、会话、工作目录、附件与路由隔离边界
+node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 ```
+
+`codex plugin marketplace add` 仅把本地克隆目录注册为 Codex 插件市场；`codex plugin add` 才会安装插件。`--apply` 会修改 Zylos 的运行源文件，并在插件目录下为实际变化的文件创建带时间戳的备份。插件安装后不要删除该克隆目录，Codex 仍会将它作为 marketplace 源。
 
 默认会操作 `~/zylos`。如果 Zylos 安装在其他位置，请通过 `ZYLOS_DIR` 指定：
 
@@ -51,6 +69,15 @@ pm2 reload web-console c4-dispatcher
 ZYLOS_DIR=/path/to/zylos \
   node plugins/zylos-project-workspaces/scripts/apply-overrides.mjs --check
 ```
+
+设置 `ZYLOS_DIR` 后，`--check` 与 `--apply` 都应使用相同的变量，并重载该 Zylos 安装对应的服务。
+
+## 首次安装与排障注意事项
+
+- `--check` 成功时会显示 `All customizations are applied.`，或仅报告待应用文件且没有 conflict。若出现 conflict，**不要**运行 `--apply`；应先保留现有服务并处理兼容性差异。
+- 若 `pm2 reload` 提示找不到进程，请以 `pm2 list` 显示的实际服务名为准。非 PM2 部署请使用本机服务管理器重载对应的 `web-console` 和 `comm-bridge` 服务。
+- 新建的 Codex 会话会自动发现该插件。若 Runner 会话在安装前已启动，请重启该会话后再使用。
+- 本插件的兼容性以 `baseline/` 中保存的 Zylos Core 结构为基础。对于生产环境或与基线差异较大的 Core 版本，应先在测试环境预检和验证。
 
 ## Zylos Core 升级后
 
@@ -70,6 +97,8 @@ node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 - `--apply` 会在插件目录下生成仅包含受影响文件的时间戳备份；
 - 若发生合并冲突，脚本会终止且不修改运行文件。此时应根据新 Core 的变化更新插件兼容层，而不是强行覆盖；
 - 验证脚本会检查项目归属、会话归属、项目工作目录、附件范围与 C4 路由边界。
+
+每次 Zylos Core 升级成功后，还应再次运行验证脚本。请在升级后控制台和项目隔离均确认正常之前，保留脚本生成的时间戳备份。
 
 ## 仓库结构
 
