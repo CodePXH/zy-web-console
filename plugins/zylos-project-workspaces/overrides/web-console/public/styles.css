@@ -78,8 +78,8 @@ body {
 .audit-user-summary { overflow-x: auto; margin-top: .8rem; }.audit-user-summary table { width: 100%; border-collapse: collapse; font-size: .8rem; }.audit-user-summary th, .audit-user-summary td { padding: .5rem; border-bottom: 1px solid var(--border-color); text-align: left; white-space: nowrap; }.audit-user-summary th { color: var(--text-secondary); font-weight: 600; }.audit-user-summary td:last-child { color: var(--text-secondary); }
 .audit-modal { height: min(80vh, 760px); overflow: hidden; display: flex; flex-direction: column; }
 .audit-modal .modal-header, .audit-modal .audit-filter, .audit-modal .usage-heading { flex: 0 0 auto; }
-.audit-modal .audit-user-summary { flex: 0 1 auto; max-height: 31vh; overflow: auto; }
-.audit-modal #audit-events { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: .35rem; }
+.audit-modal .audit-user-summary { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.audit-modal #audit-events { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-right: .35rem; }
 .guide-modal { width: min(760px, calc(100vw - 2rem)); }
 .guide-intro { margin: 0 0 .85rem; color: var(--text-secondary); font-size: .86rem; line-height: 1.5; }
 .guide-list { display: flex; flex-direction: column; gap: .65rem; }
