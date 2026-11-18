@@ -30,7 +30,7 @@
 前提条件：已安装 Git、Node.js、Codex CLI、Zylos，且 Zylos 已安装并启动 `web-console` 和 `comm-bridge` 服务。
 
 ```bash
-git clone git@github.com:CodePXH/zy-web-console.git
+git clone https://github.com/CodePXH/zy-web-console.git
 cd zy-web-console
 
 # 将当前仓库注册为本地 Codex 插件市场，并安装插件
@@ -75,7 +75,8 @@ node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 
 ```text
 .
-├── marketplace.json                         # Codex 本地插件市场清单
+├── .agents/plugins/marketplace.json         # Codex 插件市场清单
+├── marketplace.json                         # 兼容旧版 Codex 的市场清单
 ├── README.md                                # English documentation
 └── plugins/
     └── zylos-project-workspaces/

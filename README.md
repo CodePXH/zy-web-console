@@ -27,7 +27,7 @@ Prerequisites: Git, Node.js, Codex CLI, Zylos, and the `web-console` and
 `comm-bridge` services installed by Zylos.
 
 ```bash
-git clone git@github.com:CodePXH/zy-web-console.git
+git clone https://github.com/CodePXH/zy-web-console.git
 cd zy-web-console
 codex plugin marketplace add "$PWD"
 codex plugin add zylos-project-workspaces@zy-web-console
@@ -54,7 +54,8 @@ compatibility update.
 
 ## Repository layout
 
-- `marketplace.json` — local Codex marketplace entry
+- `.agents/plugins/marketplace.json` — Codex marketplace entry
+- `marketplace.json` — compatibility entry for older Codex releases
 - `plugins/zylos-project-workspaces/` — installable plugin source
 - `baseline/` — Zylos Core source used to derive the customization
 - `overrides/` — current local customization
