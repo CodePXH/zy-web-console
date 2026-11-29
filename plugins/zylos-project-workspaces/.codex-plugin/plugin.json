@@ -1,6 +1,6 @@
 {
   "name": "zylos-project-workspaces",
-  "version": "0.2.0+codex.20261118-audit-scroll",
+  "version": "0.2.0+codex.20261129-mobile-h5",
   "description": "Zylos Web Console customizations, project-workspace isolation, and upgrade-safe compatibility overlays.",
   "author": {
     "name": "Local developer"

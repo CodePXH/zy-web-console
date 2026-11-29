@@ -28,6 +28,7 @@
 
   <!-- Chat Screen -->
   <div class="container" id="chat-screen" style="display:none">
+    <button class="sidebar-scrim" id="sidebar-scrim" type="button" aria-label="Close navigation" data-i18n-aria-label="closeNavigation"></button>
     <aside class="sidebar" id="sidebar">
       <button class="new-chat-btn" id="new-project-btn" data-i18n="newProject">+ New project</button>
       <div class="project-list" id="project-list"></div>
@@ -42,6 +43,9 @@
     </aside>
     <header>
       <div class="header-brand">
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-i18n-aria-label="openNavigation" data-i18n-title="openNavigation">
+          <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
         <img src="logo.png" alt="Zylos" class="header-logo">
         <h1>Zylos Console</h1>
       </div>

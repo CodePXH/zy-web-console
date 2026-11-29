@@ -32,6 +32,9 @@ class ZylosConsole {
     this.projects = [];
     this.projectList = document.getElementById('project-list');
     this.newProjectButton = document.getElementById('new-project-btn');
+    this.sidebar = document.getElementById('sidebar');
+    this.sidebarToggle = document.getElementById('sidebar-toggle');
+    this.sidebarScrim = document.getElementById('sidebar-scrim');
 
     window.addEventListener('zylos:locale-change', () => {
       if (this.lastStatus) this.updateStatusDisplay(this.lastStatus);
@@ -50,6 +53,20 @@ class ZylosConsole {
       return '/console';
     }
     return '';
+  }
+
+  usesMobileNavigation() {
+    return window.matchMedia('(max-width: 900px)').matches;
+  }
+
+  setSidebarOpen(open) {
+    const active = Boolean(open && this.usesMobileNavigation());
+    document.body.classList.toggle('sidebar-open', active);
+    this.sidebarToggle?.setAttribute('aria-expanded', String(active));
+  }
+
+  closeSidebar() {
+    this.setSidebarOpen(false);
   }
 
   thinkingStorageKey() {
@@ -159,6 +176,16 @@ class ZylosConsole {
     this.messagesContainer.addEventListener('drop', (e) => this.handleDrop(e));
     document.addEventListener('paste', (e) => this.handlePaste(e));
     this.newProjectButton.addEventListener('click', () => this.createProject());
+    this.sidebarToggle?.addEventListener('click', () => {
+      this.setSidebarOpen(!document.body.classList.contains('sidebar-open'));
+    });
+    this.sidebarScrim?.addEventListener('click', () => this.closeSidebar());
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') this.closeSidebar();
+    });
+    window.addEventListener('resize', () => {
+      if (!this.usesMobileNavigation()) this.closeSidebar();
+    });
     document.getElementById('current-user').textContent = this.user?.username || '';
 
     // Load initial conversations via HTTP (for history)
@@ -206,12 +233,16 @@ class ZylosConsole {
       button.textContent = project.title;
       button.title = project.title;
       button.addEventListener('click', async () => {
-        if (this.currentProject?.id === project.id) return;
+        if (this.currentProject?.id === project.id) {
+          this.closeSidebar();
+          return;
+        }
         this.saveCurrentDraft();
         this.currentProject = project;
         this.currentConversation = null;
         this.renderProjectList(projects);
         await this.loadConversationList();
+        this.closeSidebar();
       });
       const add = document.createElement('button');
       add.className = 'project-action project-add'; add.textContent = '+'; add.title = t('newConversationIn', { project: project.title });
@@ -250,6 +281,7 @@ class ZylosConsole {
       if (!response.ok) throw new Error(project.error || 'Failed to create project');
       this.currentProject = project;
       await this.loadProjectList();
+      this.closeSidebar();
     } catch (err) { window.alert(err.message); }
   }
 
@@ -351,7 +383,10 @@ class ZylosConsole {
       button.className = 'conversation-item';
       button.textContent = conversation.title;
       button.title = conversation.title;
-      button.addEventListener('click', () => this.selectConversation(conversation));
+      button.addEventListener('click', async () => {
+        await this.selectConversation(conversation);
+        this.closeSidebar();
+      });
       const edit = document.createElement('button');
       edit.className = 'conversation-action'; edit.textContent = '✎'; edit.title = t('renameConversation');
       edit.addEventListener('click', (event) => { event.stopPropagation(); this.renameConversation(conversation); });

@@ -7,7 +7,7 @@
 const UI_MESSAGES = {
   en: {
     loginHint: 'Sign in to your private workspace', username: 'Username', password: 'Password', remember: 'Remember me', login: 'Login',
-    newProject: '+ New project', skillsGuide: 'Skills & guide', myUsage: 'My usage', dashboard: 'Operations dashboard', usageAudit: 'Usage audit', manageAccounts: 'Manage accounts', model: 'Model', messagePlaceholder: 'Type your message...',
+    newProject: '+ New project', skillsGuide: 'Skills & guide', myUsage: 'My usage', dashboard: 'Operations dashboard', usageAudit: 'Usage audit', manageAccounts: 'Manage accounts', model: 'Model', messagePlaceholder: 'Type your message...', openNavigation: 'Open navigation', closeNavigation: 'Close navigation',
     projectName: 'Project name', newProjectName: 'New project', conversationName: 'Conversation name', newConversation: 'New conversation',
     newConversationIn: 'New conversation in {project}', renameProject: 'Rename project', deleteProject: 'Delete {project}', renameConversation: 'Rename conversation', deleteConversation: 'Delete conversation',
     deleteProjectConfirm: 'Delete project “{project}” and all of its conversations and files? This cannot be undone.', deleteConversationConfirm: 'Delete “{conversation}” from your workspace? Its messages are retained in the system audit log.',
@@ -20,7 +20,7 @@ const UI_MESSAGES = {
   },
   zh: {
     loginHint: '登录你的专属工作区', username: '用户名', password: '密码', remember: '记住登录状态', login: '登录',
-    newProject: '+ 新建项目', skillsGuide: '技能与使用指南', myUsage: '我的使用情况', dashboard: '运行驾驶舱', usageAudit: '用户使用审计', manageAccounts: '账号管理', model: '模型', messagePlaceholder: '输入消息...',
+    newProject: '+ 新建项目', skillsGuide: '技能与使用指南', myUsage: '我的使用情况', dashboard: '运行驾驶舱', usageAudit: '用户使用审计', manageAccounts: '账号管理', model: '模型', messagePlaceholder: '输入消息...', openNavigation: '打开导航', closeNavigation: '关闭导航',
     projectName: '项目名称', newProjectName: '新项目', conversationName: '对话名称', newConversation: '新对话',
     newConversationIn: '在“{project}”中新建对话', renameProject: '重命名项目', deleteProject: '删除“{project}”', renameConversation: '重命名对话', deleteConversation: '删除对话',
     deleteProjectConfirm: '删除项目“{project}”及其所有对话和文件？此操作无法撤销。', deleteConversationConfirm: '从工作区删除“{conversation}”？系统审计日志仍会保留其消息记录。',
@@ -46,6 +46,7 @@ function applyLocale() {
   document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => { node.placeholder = t(node.dataset.i18nPlaceholder); });
   document.querySelectorAll('[data-i18n-title]').forEach((node) => { node.title = t(node.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((node) => { node.setAttribute('aria-label', t(node.dataset.i18nAriaLabel)); });
   document.querySelectorAll('[data-language-toggle]').forEach((toggle) => { toggle.textContent = activeLocale === 'zh' ? 'EN' : '中文'; });
   window.dispatchEvent(new CustomEvent('zylos:locale-change'));
 }
