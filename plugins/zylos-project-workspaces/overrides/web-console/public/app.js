@@ -1431,6 +1431,81 @@ function setupAccountManagement(basePath, user) {
   });
 }
 
+function setupNodeControl(basePath, user) {
+  if (user?.role !== 'admin') return;
+  const button = document.getElementById('nodes-btn');
+  const modal = document.getElementById('nodes-modal');
+  const close = document.getElementById('close-nodes-modal');
+  const form = document.getElementById('node-enrollment-form');
+  const result = document.getElementById('node-enrollment-result');
+  const list = document.getElementById('nodes-list');
+  if (!button || !modal || !close || !form || !result || !list) return;
+  button.style.display = '';
+  let refreshTimer = null;
+  const render = (nodes) => {
+    list.textContent = '';
+    if (!nodes?.length) {
+      const empty = document.createElement('p'); empty.className = 'usage-empty'; empty.textContent = t('noNodes'); list.appendChild(empty);
+      return;
+    }
+    const table = document.createElement('table');
+    const head = document.createElement('thead'); const header = document.createElement('tr');
+    ['nodeName', 'nodePlatform', 'nodeVersion', 'nodeStatus', 'nodeLastSeen', ''].forEach((key) => { const cell = document.createElement('th'); cell.textContent = key ? t(key) : ''; header.appendChild(cell); });
+    head.appendChild(header); table.appendChild(head);
+    const body = document.createElement('tbody');
+    nodes.forEach((node) => {
+      const row = document.createElement('tr');
+      const name = document.createElement('td'); name.textContent = node.name;
+      const platform = document.createElement('td'); platform.textContent = `${node.platform} · ${node.architecture}`;
+      const version = document.createElement('td'); version.textContent = node.agent_version;
+      const status = document.createElement('td'); const badge = document.createElement('span'); badge.className = `node-status node-status-${node.status}`; badge.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`); status.appendChild(badge);
+      const seen = document.createElement('td'); seen.textContent = formatUsageTime(node.last_seen_at);
+      const actions = document.createElement('td');
+      if (node.status !== 'revoked') {
+        const revoke = document.createElement('button'); revoke.className = 'node-revoke'; revoke.textContent = t('revokeNode');
+        revoke.addEventListener('click', async () => {
+          if (!window.confirm(t('revokeNodeConfirm', { node: node.name }))) return;
+          const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(node.id)}/revoke`, { method: 'POST' });
+          if (!response.ok) window.alert((await response.json()).error || t('unavailable'));
+          else await loadNodes();
+        });
+        actions.appendChild(revoke);
+      }
+      row.append(name, platform, version, status, seen, actions); body.appendChild(row);
+    });
+    table.appendChild(body); list.appendChild(table);
+  };
+  const loadNodes = async () => {
+    const response = await fetch(`${basePath}/api/admin/nodes`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load nodes');
+    render(data.nodes);
+  };
+  const closeModal = () => {
+    modal.hidden = true;
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  };
+  button.addEventListener('click', async () => {
+    result.hidden = true; result.textContent = ''; modal.hidden = false;
+    try { await loadNodes(); } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); }
+    if (!refreshTimer) refreshTimer = setInterval(() => { if (!modal.hidden) loadNodes().catch(() => {}); }, 15_000);
+  });
+  close.addEventListener('click', closeModal);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault(); result.hidden = true; result.textContent = '';
+    const response = await fetch(`${basePath}/api/admin/node-enrollment-tokens`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: document.getElementById('node-enrollment-label').value, expires_minutes: document.getElementById('node-enrollment-minutes').value })
+    });
+    const data = await response.json();
+    if (!response.ok) { result.textContent = data.error || t('unavailable'); result.hidden = false; return; }
+    const title = document.createElement('strong'); title.textContent = `${t('enrollmentCode')}: `;
+    const code = document.createElement('code'); code.textContent = data.code;
+    const hint = document.createElement('small'); hint.textContent = t('enrollmentCodeHint');
+    result.textContent = ''; result.append(title, code, hint); result.hidden = false;
+  });
+}
+
 function setupPasswordChange(basePath) {
   const button = document.getElementById('change-password-btn');
   const modal = document.getElementById('change-password-modal');
@@ -1492,6 +1567,7 @@ async function checkAuth() {
       setupUsageMonitoring(basePath, auth.user);
       setupOperationsDashboard(basePath, auth.user);
       setupUsageAudit(basePath, auth.user);
+      setupNodeControl(basePath, auth.user);
       setupAccountManagement(basePath, auth.user);
       setupPasswordChange(basePath);
       new ZylosConsole(auth.timezone, auth.user);
@@ -1524,6 +1600,7 @@ async function checkAuth() {
         setupUsageMonitoring(basePath, result.user);
         setupOperationsDashboard(basePath, result.user);
         setupUsageAudit(basePath, result.user);
+        setupNodeControl(basePath, result.user);
         setupAccountManagement(basePath, result.user);
         setupPasswordChange(basePath);
         new ZylosConsole(result.timezone, result.user);

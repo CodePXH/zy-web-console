@@ -14,10 +14,13 @@ const required = [
   'docs/architecture.md',
   'docs/INSTALL.md',
   'docs/INSTALL.zh-CN.md',
+  'docs/NODE-CONTROL-P0.md',
+  'docs/NODE-CONTROL-P0.zh-CN.md',
   'apps/README.md',
   'packages/README.md',
   'schemas/README.md',
   'deploy/README.md',
+  'apps/node-agent/bin/zylos-node.mjs',
   '.agents/plugins/marketplace.json',
   'marketplace.json'
 ];

@@ -15,6 +15,9 @@
 - 管理员可打开运行驾驶舱，查看 14 天请求/估算 Token 趋势、用户 Token 排行、项目会话总量和既有监控指标；
 - 所有登录用户可从左侧 Skills & guide 查看当前安装的可用技能、功能说明和示例提示词；
 - Web Console 和 C4 Dispatcher 的升级兼容检查。
+- Zylos Node Control P0：管理员创建一次性配对码，查看 macOS、Linux、Windows 节点的安全心跳、在线状态与撤销。P0 不执行命令、不读写文件、不提供 MCP 执行能力。
+
+Node Control P0 的安装与操作说明见 [NODE-CONTROL-P0.zh-CN.md](docs/NODE-CONTROL-P0.zh-CN.md)。
 
 ## 工作原理
 

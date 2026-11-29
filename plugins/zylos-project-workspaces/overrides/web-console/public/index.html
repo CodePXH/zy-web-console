@@ -39,6 +39,7 @@
         <button class="account-btn" id="change-password-btn" style="display:none" data-i18n="changePassword">Change password</button>
         <button class="account-btn" id="dashboard-btn" style="display:none" data-i18n="dashboard">Operations dashboard</button>
         <button class="account-btn" id="audit-btn" style="display:none" data-i18n="usageAudit">Usage audit</button>
+        <button class="account-btn" id="nodes-btn" style="display:none" data-i18n="nodes">Nodes</button>
         <button class="account-btn" id="account-btn" style="display:none" data-i18n="manageAccounts">Manage accounts</button>
       </div>
     </aside>
@@ -171,6 +172,19 @@
         <div class="dashboard-panel"><div class="dashboard-section-heading"><h3 data-i18n="userTokenRanking">User token ranking</h3><span data-i18n="estimatedTokens">estimated</span></div><div id="dashboard-users" class="dashboard-users"></div></div>
         <div class="dashboard-panel"><div class="dashboard-section-heading"><h3 data-i18n="monitoringOverview">Monitoring overview</h3><span data-i18n="allTime">all time</span></div><div id="dashboard-monitoring" class="dashboard-monitoring"></div></div>
       </section>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="nodes-modal" hidden>
+    <div class="modal nodes-modal" role="dialog" aria-modal="true" aria-labelledby="nodes-modal-title">
+      <div class="modal-header"><div><h2 id="nodes-modal-title" data-i18n="nodeControl">Node Control</h2><p class="dashboard-subtitle">P0 · enrollment and health only</p></div><button id="close-nodes-modal" class="modal-close" aria-label="Close">×</button></div>
+      <form id="node-enrollment-form" class="node-enrollment-form">
+        <input id="node-enrollment-label" maxlength="80" data-i18n-placeholder="nodeName" placeholder="Node label (optional)">
+        <input id="node-enrollment-minutes" type="number" min="1" max="60" value="15" required data-i18n-aria-label="expiresMinutes" aria-label="Expires in minutes">
+        <button type="submit" data-i18n="createEnrollmentCode">Create enrollment code</button>
+      </form>
+      <div id="node-enrollment-result" class="node-enrollment-result" hidden></div>
+      <div id="nodes-list" class="nodes-list"></div>
     </div>
   </div>
 

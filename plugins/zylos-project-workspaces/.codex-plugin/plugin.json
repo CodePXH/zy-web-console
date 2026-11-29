@@ -1,6 +1,6 @@
 {
   "name": "zylos-project-workspaces",
-  "version": "0.2.0+codex.20261129091404",
+  "version": "0.2.0+codex.20261129093720",
   "description": "Zylos Web Console customizations, project-workspace isolation, and upgrade-safe compatibility overlays.",
   "author": {
     "name": "Local developer"

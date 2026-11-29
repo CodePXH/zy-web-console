@@ -31,14 +31,17 @@ import {
   splitContentAndAttachments,
   uploadKind
 } from './attachment-utils.js';
-import { openDb, SessionStore, PersistentUploadRegistry, UserStore, UsageAuditStore } from './db.js';
+import { openDb, SessionStore, PersistentUploadRegistry, UserStore, UsageAuditStore, NodeControlStore } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+// Upgrade routing keeps browser sessions and machine agents on distinct
+// protocols. Node agents never enter the browser-cookie WebSocket handler.
+const wss = new WebSocketServer({ noServer: true });
+const nodeWss = new WebSocketServer({ noServer: true });
 
 const PORT = process.env.WEB_CONSOLE_PORT || 3456;
 
@@ -124,6 +127,11 @@ const USER_CAPABILITIES = [
     how: '管理员登录后点击左侧 Operations dashboard。Token 为本地消息文本估算值，不是模型供应商账单。'
   },
   {
+    id: 'node-control-p0', title: '节点控制（P0）', category: '管理员', adminOnly: true,
+    description: '创建一次性配对码，查看 macOS、Linux 或 Windows 节点的安全连接和心跳状态。P0 不执行命令、不读取文件。',
+    how: '管理员登录后点击左侧 Nodes，创建配对码后在目标设备运行 zylos-node enroll。'
+  },
+  {
     id: 'account-management', title: '账号管理', category: '管理员', adminOnly: true,
     description: '创建普通用户或管理员账号，并停用普通用户账号。',
     how: '管理员登录后点击左侧 Manage accounts。'
@@ -152,6 +160,7 @@ const sessionStore = new SessionStore(wcDb);
 const userStore = new UserStore(wcDb);
 const uploadRegistry = new PersistentUploadRegistry(wcDb);
 const usageAudit = new UsageAuditStore(wcDb);
+const nodeControl = new NodeControlStore(wcDb);
 
 wcDb.exec(`
   CREATE TABLE IF NOT EXISTS projects (
@@ -230,7 +239,7 @@ function getIdentity(req) {
 
 function authMiddleware(req, res, next) {
   // Auth endpoints are always accessible
-  if (req.path === '/auth') return next();
+  if (req.path === '/auth' || req.path === '/node-control/enroll') return next();
   if (!isAuthenticated(req)) {
     return res.status(401).json({ error: 'Authentication required' });
   }
@@ -280,6 +289,7 @@ try {
 
 // Track connected WebSocket clients
 const clients = new Set();
+const nodeClients = new Map();
 
 function revokeUserClients(userId) {
   for (const client of clients) {
@@ -749,6 +759,67 @@ wss.on('connection', (ws, req) => {
 });
 
 /**
+ * Node Control P0 channel. A connecting agent must prove possession of its
+ * per-node secret in an explicit hello message before it receives an online
+ * state. P0 deliberately accepts heartbeats only: no command/file/MCP event
+ * is implemented on this socket.
+ */
+nodeWss.on('connection', (ws) => {
+  let nodeId = null;
+  const helloDeadline = setTimeout(() => {
+    if (!nodeId) ws.close(4003, 'Node hello required');
+  }, 10_000);
+
+  const reject = (reason) => {
+    try { ws.send(JSON.stringify({ type: 'node.error', error: reason })); } catch { /* socket closed */ }
+    ws.close(4003, reason);
+  };
+  const acceptHeartbeat = (payload = {}) => {
+    if (!nodeControl.heartbeat(nodeId, payload)) return reject('Node is unavailable');
+    ws.send(JSON.stringify({ type: 'node.heartbeat_ack', at: Date.now() }));
+  };
+
+  ws.on('message', (raw) => {
+    let message;
+    try { message = JSON.parse(String(raw)); } catch { return reject('Invalid node message'); }
+    if (!nodeId) {
+      if (message?.type !== 'node.hello' || message?.protocolVersion !== 1) return reject('Unsupported node protocol');
+      const node = nodeControl.authenticate(message.nodeId, message.token);
+      if (!node) return reject('Node authentication failed');
+      nodeId = node.id;
+      clearTimeout(helloDeadline);
+      const previous = nodeClients.get(nodeId);
+      if (previous && previous !== ws) previous.close(4002, 'Node connection replaced');
+      nodeClients.set(nodeId, ws);
+      acceptHeartbeat(message.data || {});
+      nodeControl.audit({ nodeId, eventType: 'node_connected', details: { protocol_version: 1 } });
+      ws.send(JSON.stringify({ type: 'node.ready', protocolVersion: 1, heartbeatIntervalMs: 30_000 }));
+      return;
+    }
+    if (message?.type === 'node.heartbeat') return acceptHeartbeat(message.data || {});
+    reject('Node capability is not available in P0');
+  });
+
+  ws.on('close', () => {
+    clearTimeout(helloDeadline);
+    if (nodeId && nodeClients.get(nodeId) === ws) {
+      nodeClients.delete(nodeId);
+      nodeControl.markOffline(nodeId);
+      nodeControl.audit({ nodeId, eventType: 'node_disconnected' });
+    }
+  });
+  ws.on('error', () => { /* close handler owns cleanup */ });
+});
+
+server.on('upgrade', (req, socket, head) => {
+  let pathname = '';
+  try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { socket.destroy(); return; }
+  const target = pathname === '/api/node-control/socket' ? nodeWss : pathname === '/' || pathname === '/console/' || pathname === '/console' ? wss : null;
+  if (!target) return socket.destroy();
+  target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
+});
+
+/**
  * Get Claude status (HTTP fallback)
  */
 app.get('/api/status', (req, res) => {
@@ -958,6 +1029,59 @@ function requireAdmin(req, res, next) {
   if (identity?.user.role !== 'admin') return res.status(403).json({ error: 'Administrator access required' });
   next();
 }
+
+// Enrollment is intentionally the only unauthenticated Node Control HTTP
+// endpoint. Codes are high-entropy, single-use and short-lived; this small
+// in-memory limiter makes blind remote guessing unattractive without keeping
+// source IP data in the audit database.
+const enrollmentAttempts = new Map();
+function allowEnrollmentAttempt(req) {
+  const address = String(req.ip || req.socket?.remoteAddress || 'unknown');
+  const now = Date.now();
+  const windowMs = 60_000;
+  const entry = enrollmentAttempts.get(address) || { startedAt: now, count: 0 };
+  if (now - entry.startedAt >= windowMs) { entry.startedAt = now; entry.count = 0; }
+  entry.count += 1;
+  enrollmentAttempts.set(address, entry);
+  return entry.count <= 8;
+}
+
+app.post('/api/node-control/enroll', (req, res) => {
+  if (!allowEnrollmentAttempt(req)) return res.status(429).json({ error: 'Too many enrollment attempts; retry shortly' });
+  try {
+    const node = nodeControl.enroll({
+      code: req.body?.code,
+      name: req.body?.name,
+      platform: req.body?.platform,
+      architecture: req.body?.architecture,
+      agentVersion: req.body?.agent_version
+    });
+    res.status(201).json({ node_id: node.nodeId, node_token: node.nodeToken, protocol_version: 1 });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/node-enrollment-tokens', requireAdmin, (req, res) => {
+  const requested = Number.parseInt(req.body?.expires_minutes, 10);
+  const minutes = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 60) : 15;
+  const enrollment = nodeControl.createEnrollment({
+    createdBy: getIdentity(req).user.id,
+    label: req.body?.label,
+    ttlMs: minutes * 60_000
+  });
+  res.status(201).json({ id: enrollment.id, code: enrollment.code, expires_at: enrollment.expiresAt });
+});
+
+app.get('/api/admin/nodes', requireAdmin, (_req, res) => res.json({ nodes: nodeControl.list() }));
+
+app.post('/api/admin/nodes/:id/revoke', requireAdmin, (req, res) => {
+  const nodeId = req.params.id;
+  if (!nodeControl.revoke(nodeId, getIdentity(req).user.id)) return res.status(404).json({ error: 'Node not found or already revoked' });
+  const client = nodeClients.get(nodeId);
+  if (client) client.close(4004, 'Node revoked');
+  res.json({ success: true });
+});
 
 let nativeUsageCache = { expiresAt: 0, records: [] };
 

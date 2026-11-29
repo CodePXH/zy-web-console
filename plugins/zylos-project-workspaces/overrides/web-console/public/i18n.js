@@ -7,7 +7,7 @@
 const UI_MESSAGES = {
   en: {
     loginHint: 'Sign in to your private workspace', username: 'Username', password: 'Password', remember: 'Remember me', login: 'Login',
-    newProject: '+ New project', skillsGuide: 'Skills & guide', myUsage: 'My usage', dashboard: 'Operations dashboard', usageAudit: 'Usage audit', manageAccounts: 'Manage accounts', model: 'Model', messagePlaceholder: 'Type your message...', openNavigation: 'Open navigation', closeNavigation: 'Close navigation',
+    newProject: '+ New project', skillsGuide: 'Skills & guide', myUsage: 'My usage', dashboard: 'Operations dashboard', usageAudit: 'Usage audit', manageAccounts: 'Manage accounts', nodes: 'Nodes', nodeControl: 'Node Control', nodeEnrollment: 'Enroll node', createEnrollmentCode: 'Create enrollment code', enrollmentCode: 'Enrollment code', enrollmentCodeHint: 'Copy this one-time code now. It will not be shown again.', nodeName: 'Node', nodePlatform: 'Platform', nodeVersion: 'Agent version', nodeStatus: 'Status', nodeLastSeen: 'Last seen', nodeOnline: 'Online', nodeOffline: 'Offline', nodeRevoked: 'Revoked', revokeNode: 'Revoke', revokeNodeConfirm: 'Revoke {node}? It will disconnect immediately and cannot reconnect.', noNodes: 'No nodes enrolled yet.', expiresMinutes: 'Expires in minutes', model: 'Model', messagePlaceholder: 'Type your message...', openNavigation: 'Open navigation', closeNavigation: 'Close navigation',
     projectName: 'Project name', newProjectName: 'New project', conversationName: 'Conversation name', newConversation: 'New conversation',
     newConversationIn: 'New conversation in {project}', renameProject: 'Rename project', deleteProject: 'Delete {project}', renameConversation: 'Rename conversation', deleteConversation: 'Delete conversation',
     deleteProjectConfirm: 'Delete project “{project}” and all of its conversations and files? This cannot be undone.', deleteConversationConfirm: 'Delete “{conversation}” from your workspace? Its messages are retained in the system audit log.',
@@ -20,7 +20,7 @@ const UI_MESSAGES = {
   },
   zh: {
     loginHint: '登录你的专属工作区', username: '用户名', password: '密码', remember: '记住登录状态', login: '登录',
-    newProject: '+ 新建项目', skillsGuide: '技能与使用指南', myUsage: '我的使用情况', dashboard: '运行驾驶舱', usageAudit: '用户使用审计', manageAccounts: '账号管理', model: '模型', messagePlaceholder: '输入消息...', openNavigation: '打开导航', closeNavigation: '关闭导航',
+    newProject: '+ 新建项目', skillsGuide: '技能与使用指南', myUsage: '我的使用情况', dashboard: '运行驾驶舱', usageAudit: '用户使用审计', manageAccounts: '账号管理', nodes: '节点', nodeControl: '节点控制', nodeEnrollment: '注册节点', createEnrollmentCode: '创建配对码', enrollmentCode: '配对码', enrollmentCodeHint: '请立即复制这段一次性配对码，之后不会再次显示。', nodeName: '节点', nodePlatform: '平台', nodeVersion: 'Agent 版本', nodeStatus: '状态', nodeLastSeen: '最后心跳', nodeOnline: '在线', nodeOffline: '离线', nodeRevoked: '已撤销', revokeNode: '撤销', revokeNodeConfirm: '撤销 {node}？该节点会立即断开且不能再次连接。', noNodes: '尚未注册节点。', expiresMinutes: '有效分钟数', model: '模型', messagePlaceholder: '输入消息...', openNavigation: '打开导航', closeNavigation: '关闭导航',
     projectName: '项目名称', newProjectName: '新项目', conversationName: '对话名称', newConversation: '新对话',
     newConversationIn: '在“{project}”中新建对话', renameProject: '重命名项目', deleteProject: '删除“{project}”', renameConversation: '重命名对话', deleteConversation: '删除对话',
     deleteProjectConfirm: '删除项目“{project}”及其所有对话和文件？此操作无法撤销。', deleteConversationConfirm: '从工作区删除“{conversation}”？系统审计日志仍会保留其消息记录。',

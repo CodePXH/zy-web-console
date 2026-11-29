@@ -70,6 +70,37 @@ function openDb(dbPath = DB_PATH) {
       reasoning_output_tokens INTEGER NOT NULL DEFAULT 0,
       total_tokens INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS node_enrollment_tokens (
+      id TEXT PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_by TEXT NOT NULL,
+      label TEXT,
+      expires_at INTEGER NOT NULL,
+      used_at INTEGER,
+      node_id TEXT,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS nodes (
+      id TEXT PRIMARY KEY,
+      owner_user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      architecture TEXT NOT NULL,
+      agent_version TEXT NOT NULL,
+      secret_hash TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'offline',
+      enrolled_at INTEGER NOT NULL,
+      last_seen_at INTEGER,
+      revoked_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS node_audit_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      node_id TEXT,
+      actor_user_id TEXT,
+      event_type TEXT NOT NULL,
+      details_json TEXT,
+      created_at INTEGER NOT NULL
+    );
   `);
   const sessionColumns = db.prepare("PRAGMA table_info(sessions)").all().map((column) => column.name);
   if (!sessionColumns.includes('user_id')) db.exec('ALTER TABLE sessions ADD COLUMN user_id TEXT');
@@ -81,6 +112,8 @@ function openDb(dbPath = DB_PATH) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_usage_events_user_created ON usage_events(user_id, created_at DESC)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at DESC)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_native_token_usage_user_date ON native_token_usage(user_id, usage_date DESC)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_nodes_owner_seen ON nodes(owner_user_id, last_seen_at DESC)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_node_audit_events_node_created ON node_audit_events(node_id, created_at DESC)');
   return db;
 }
 
@@ -463,6 +496,99 @@ export class UsageAuditStore {
         return { date, ...(daily.get(date) || emptyTokenTotals()) };
       })
     };
+  }
+}
+
+/**
+ * P0 node registry. Secrets are accepted only at enrollment/handshake time and
+ * are stored as SHA-256 digests; list and audit APIs never return them.
+ */
+export class NodeControlStore {
+  constructor(db) {
+    this.db = db;
+    this._createEnrollment = db.prepare(`INSERT INTO node_enrollment_tokens
+      (id, token_hash, created_by, label, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`);
+    this._findEnrollment = db.prepare('SELECT * FROM node_enrollment_tokens WHERE token_hash = ?');
+    this._consumeEnrollment = db.prepare('UPDATE node_enrollment_tokens SET used_at = ?, node_id = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?');
+    this._insertNode = db.prepare(`INSERT INTO nodes
+      (id, owner_user_id, name, platform, architecture, agent_version, secret_hash, status, enrolled_at, last_seen_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?)`);
+    this._findNode = db.prepare('SELECT * FROM nodes WHERE id = ?');
+    this._listNodes = db.prepare(`SELECT id, owner_user_id, name, platform, architecture, agent_version, status, enrolled_at, last_seen_at, revoked_at
+      FROM nodes WHERE revoked_at IS NULL ORDER BY last_seen_at DESC, enrolled_at DESC`);
+    this._touchNode = db.prepare(`UPDATE nodes SET status = 'online', last_seen_at = ?, platform = ?, architecture = ?, agent_version = ?
+      WHERE id = ? AND revoked_at IS NULL`);
+    this._offlineNode = db.prepare(`UPDATE nodes SET status = 'offline' WHERE id = ? AND revoked_at IS NULL`);
+    this._revokeNode = db.prepare(`UPDATE nodes SET status = 'revoked', revoked_at = ? WHERE id = ? AND revoked_at IS NULL`);
+    this._audit = db.prepare(`INSERT INTO node_audit_events (node_id, actor_user_id, event_type, details_json, created_at)
+      VALUES (?, ?, ?, ?, ?)`);
+  }
+
+  static hashSecret(value) {
+    return crypto.createHash('sha256').update(String(value)).digest('hex');
+  }
+
+  createEnrollment({ createdBy, label = null, ttlMs = 15 * 60 * 1000 }) {
+    const code = crypto.randomBytes(24).toString('base64url');
+    const now = Date.now();
+    const entry = { id: crypto.randomUUID(), createdBy, label: String(label || '').trim().slice(0, 80) || null, expiresAt: now + ttlMs, createdAt: now };
+    this._createEnrollment.run(entry.id, NodeControlStore.hashSecret(code), entry.createdBy, entry.label, entry.expiresAt, entry.createdAt);
+    this.audit({ actorUserId: createdBy, eventType: 'node_enrollment_created', details: { expires_at: entry.expiresAt } });
+    return { ...entry, code };
+  }
+
+  enroll({ code, name, platform, architecture, agentVersion }) {
+    const now = Date.now();
+    const enrollment = this._findEnrollment.get(NodeControlStore.hashSecret(code));
+    if (!enrollment || enrollment.used_at || enrollment.expires_at <= now) throw new Error('Enrollment code is invalid or expired');
+    const safeName = String(name || '').trim().slice(0, 80);
+    if (!safeName) throw new Error('Node name is required');
+    const safePlatform = String(platform || '').trim().toLowerCase();
+    const safeArchitecture = String(architecture || '').trim().toLowerCase();
+    const safeVersion = String(agentVersion || '').trim().slice(0, 40);
+    if (!['darwin', 'linux', 'win32'].includes(safePlatform) || !safeArchitecture || !safeVersion) throw new Error('Invalid node platform metadata');
+    const nodeId = crypto.randomUUID();
+    const nodeToken = crypto.randomBytes(32).toString('base64url');
+    const commit = this.db.transaction(() => {
+      if (this._consumeEnrollment.run(now, nodeId, enrollment.id, now).changes !== 1) throw new Error('Enrollment code is already used or expired');
+      this._insertNode.run(nodeId, enrollment.created_by, safeName, safePlatform, safeArchitecture, safeVersion, NodeControlStore.hashSecret(nodeToken), now, now);
+      this.audit({ nodeId, actorUserId: enrollment.created_by, eventType: 'node_enrolled', details: { platform: safePlatform, architecture: safeArchitecture, agent_version: safeVersion } });
+    });
+    commit();
+    return { nodeId, nodeToken, ownerUserId: enrollment.created_by };
+  }
+
+  authenticate(nodeId, token) {
+    const node = this._findNode.get(String(nodeId || ''));
+    if (!node || node.revoked_at || !token) return null;
+    const supplied = Buffer.from(NodeControlStore.hashSecret(token));
+    const expected = Buffer.from(node.secret_hash);
+    if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return null;
+    return node;
+  }
+
+  heartbeat(nodeId, { platform, architecture, agentVersion } = {}) {
+    const node = this._findNode.get(nodeId);
+    if (!node || node.revoked_at) return false;
+    const updated = this._touchNode.run(Date.now(), String(platform || node.platform).toLowerCase(), String(architecture || node.architecture).toLowerCase(), String(agentVersion || node.agent_version).slice(0, 40), nodeId);
+    return updated.changes === 1;
+  }
+
+  markOffline(nodeId) { this._offlineNode.run(nodeId); }
+  revoke(nodeId, actorUserId) {
+    if (this._revokeNode.run(Date.now(), nodeId).changes !== 1) return false;
+    this.audit({ nodeId, actorUserId, eventType: 'node_revoked' });
+    return true;
+  }
+  list() {
+    const staleBefore = Date.now() - 90 * 1000;
+    return this._listNodes.all().map((node) => ({
+      ...node,
+      status: node.status === 'online' && (!node.last_seen_at || node.last_seen_at < staleBefore) ? 'offline' : node.status
+    }));
+  }
+  audit({ nodeId = null, actorUserId = null, eventType, details = null }) {
+    this._audit.run(nodeId, actorUserId, eventType, details ? JSON.stringify(details) : null, Date.now());
   }
 }
 

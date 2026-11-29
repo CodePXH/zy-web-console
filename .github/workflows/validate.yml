@@ -19,3 +19,4 @@ jobs:
       - run: node scripts/validate-repository.mjs
       - run: node --check plugins/zylos-project-workspaces/scripts/apply-overrides.mjs
       - run: node --check plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
+      - run: node --check apps/node-agent/bin/zylos-node.mjs

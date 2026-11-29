@@ -23,6 +23,12 @@ and estimated Token trend, per-user ranking, workspace totals, and the existing
 activity-monitoring counters. Token values are local text-based estimates, not
 provider billing records.
 
+The plugin now also includes **Zylos Node Control P0**: administrator-created
+one-time enrollment codes, authenticated node heartbeats, online status, and
+revocation for macOS, Linux, and Windows devices. P0 deliberately has no
+remote-command, file, process, or MCP execution capability. See
+[Node Control P0](docs/NODE-CONTROL-P0.md).
+
 ## Install the existing Web Console plugin
 
 This is an integration plugin, not a standalone Zylos distribution. Install it

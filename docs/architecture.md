@@ -3,9 +3,10 @@
 ## Purpose
 
 This repository is a monorepo for Zylos extensions. It currently ships one
-installable Web Console compatibility plugin. Its layout also establishes the
-boundaries required for the future **Zylos Node Control** system without
-claiming that the system is available today.
+installable Web Console compatibility plugin, including **Zylos Node Control
+P0**: one-time node enrollment, authenticated WebSocket heartbeats, online
+status, revocation, and audit events. P0 has no command, file, process, or MCP
+execution capability.
 
 ## Stable installation boundary
 
@@ -67,4 +68,5 @@ than attempting a partial task.
 
 CI should validate plugin manifests, run Node and Go tests, validate schemas,
 cross-compile Agent binaries, and run a simulated Node end-to-end test before a
-release. The current repository has no Node Agent implementation yet.
+release. P0 ships a dependency-free Node.js 22 Agent for enrollment and
+heartbeats; a Go binary remains the intended production distribution target.
