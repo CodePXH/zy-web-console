@@ -60,6 +60,10 @@ GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/zylos-node
 For all supported targets and a `SHA256SUMS` manifest, run
 `bash scripts/build-release.sh`.
 
+Tagged `v*` releases are built and published automatically by GitHub Actions.
+Each release uploads six platform/architecture archives and a `SHA256SUMS`
+verification manifest.
+
 The installed configuration is stored per user: `~/.config/zylos-node` on
 Linux, `~/Library/Application Support/ZylosNode` on macOS, and `%APPDATA%\\ZylosNode`
 on Windows. It contains the node credential and must not be copied or shared.
