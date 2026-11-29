@@ -57,8 +57,8 @@ GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o dist/zylos-node-
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/zylos-node-windows-amd64.exe ./cmd/zylos-node
 ```
 
-For all supported targets and a `SHA256SUMS` manifest, run
-`bash scripts/build-release.sh`.
+For all supported target archives and a `SHA256SUMS` manifest, run
+`VERSION=v0.1.0-p0 bash scripts/build-release.sh`.
 
 Tagged `v*` releases are built and published automatically by GitHub Actions.
 Each release uploads six platform/architecture archives and a `SHA256SUMS`

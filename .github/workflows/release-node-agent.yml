@@ -20,12 +20,20 @@ jobs:
         run: |
           cd apps/node-agent
           go test ./...
-          bash scripts/build-release.sh
+          VERSION="$GITHUB_REF_NAME" bash scripts/build-release.sh
       - name: Create GitHub Release and upload packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" apps/node-agent/dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Zylos Node Agent $GITHUB_REF_NAME" \
-            --notes-file apps/node-agent/CHANGELOG.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "Zylos Node Agent $GITHUB_REF_NAME" \
+              --notes-file apps/node-agent/CHANGELOG.md
+            gh release upload "$GITHUB_REF_NAME" apps/node-agent/dist/packages/* apps/node-agent/dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" apps/node-agent/dist/packages/* apps/node-agent/dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Zylos Node Agent $GITHUB_REF_NAME" \
+              --notes-file apps/node-agent/CHANGELOG.md
+          fi
