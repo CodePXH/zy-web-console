@@ -20,7 +20,9 @@ const required = [
   'packages/README.md',
   'schemas/README.md',
   'deploy/README.md',
-  'apps/node-agent/bin/zylos-node.mjs',
+  'apps/node-agent/go.mod',
+  'apps/node-agent/cmd/zylos-node/main.go',
+  'apps/node-agent/internal/agent/agent.go',
   '.agents/plugins/marketplace.json',
   'marketplace.json'
 ];

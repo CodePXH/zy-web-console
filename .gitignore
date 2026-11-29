@@ -1,5 +1,6 @@
 # Runtime backups created by apply-overrides.mjs
 plugins/zylos-project-workspaces/backups/
+apps/node-agent/dist/
 
 # Local editor and operating-system metadata
 .DS_Store

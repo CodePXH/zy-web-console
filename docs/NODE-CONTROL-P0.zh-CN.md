@@ -21,15 +21,17 @@ P0 **不**执行命令、不读写文件、不上传产物、不提供 MCP 工�
 ## 注册设备
 
 1. 在“节点”页面创建配对码。它只显示一次，有效期 1～60 分钟，默认 15 分钟。
-2. 将 `apps/node-agent` 拷贝到目标设备。P0 需要 Node.js 22 或更高版本。
+2. 将与目标设备匹配的 Go 版 `zylos-node` 发布二进制拷贝到目标设备。设备不需要
+   安装 Node.js、Go、npm 或其他运行时；macOS/Linux 上先执行
+   `chmod 0755 zylos-node`。
 3. 在目标设备运行：
 
    ```bash
-   node bin/zylos-node.mjs enroll \
+   ./zylos-node enroll \
      --server https://zylos.example \
      --code '<一次性配对码>' \
      --name 'Linux-build-01'
-   node bin/zylos-node.mjs run
+   ./zylos-node run
    ```
 
    如果 Zylos 在反向代理的 `/console` 路径下，请使用
@@ -47,4 +49,4 @@ Agent 会将节点独立凭据写入仅当前用户可读的配置文件，注�
 - P0 默认每 30 秒发送一次心跳；90 秒未收到心跳的节点显示为离线。
 - 服务端不保存原始配对码或节点凭据，只保存 SHA-256 哈希。
 - 注册请求有内存级限速；公网部署还应由反向代理提供限速。
-- 当前 Agent 在终端中运行。服务化安装与 Go 二进制属于后续包装工作，不能因此给 Agent 提升系统权限。
+- 当前 Go Agent 在终端中运行。服务化安装属于后续包装工作，不能因此给 Agent 提升系统权限。

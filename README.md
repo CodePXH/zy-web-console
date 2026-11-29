@@ -124,7 +124,7 @@ been checked in the upgraded environment.
 │   └── skills/                         # Codex maintenance guidance
 ├── apps/                               # independently deployable applications
 │   ├── control-plane/                  # reserved for Zylos Node Control server
-│   └── node-agent/                     # reserved for the Go cross-platform agent
+│   └── node-agent/                     # Go cross-platform P0 Agent source and release tooling
 ├── packages/                           # reusable protocol, policy, UI, i18n, audit modules
 ├── schemas/                            # versioned API, task and policy contracts
 ├── deploy/                             # future service/install packaging assets
@@ -134,8 +134,8 @@ been checked in the upgraded environment.
 
 `plugins/zylos-project-workspaces/` intentionally remains in `plugins/`: it is
 the path advertised by the marketplace and is the supported installation entry
-for existing users. The reserved Node Control directories contain no runtime
-remote-control capability yet.
+for existing users. `apps/node-agent/` provides the P0 Go Agent for secure
+enrollment and heartbeats only; it cannot run commands or access files.
 
 See [the architecture map](docs/architecture.md),
 [installation guide](docs/INSTALL.md), and

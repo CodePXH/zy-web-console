@@ -3,23 +3,30 @@
 P0 implements enrollment and authenticated WebSocket heartbeats only. It does
 not execute commands, access files, or expose MCP tools.
 
-## Requirements
+## Delivery and requirements
 
-- Node.js 22 or later on the managed device.
+The Agent is a Go program. Users install a platform-specific `zylos-node`
+binary; they do **not** need Node.js, Go, npm, or any runtime dependency on
+the managed device.
+
 - A publicly reachable Zylos Web Console HTTPS URL (or HTTP only for local
   development).
 - A one-time enrollment code created by a Zylos administrator.
 
+Release binaries are built for macOS (Apple Silicon and Intel), Linux (x64 and
+ARM64), and Windows (x64 and ARM64). Source builds require Go 1.22 or later.
+
 ## Install and run
 
-Copy the `apps/node-agent` directory to the target machine, then run:
+Download the binary matching the target platform, make it executable on macOS
+or Linux, then run:
 
 ```bash
-node bin/zylos-node.mjs enroll \
+./zylos-node enroll \
   --server https://zylos.example \
   --code '<one-time-enrollment-code>' \
   --name 'MacBook-PXH'
-node bin/zylos-node.mjs run
+./zylos-node run
 ```
 
 The enrollment code is exchanged once for a node-specific secret. The agent
@@ -35,3 +42,21 @@ example `https://zylos.example/console`.
 Service manager units are intentionally deferred until the Agent protocol and
 release packaging stabilize. P0 should first be run in a terminal and verified
 in the administrator Nodes view. Do not run the Agent as root/Administrator.
+
+## Build a release binary
+
+The repository includes the source and pinned module checksums. From this
+directory, use Go's cross compiler. For example:
+
+```bash
+go build -trimpath -ldflags='-s -w' -o dist/zylos-node-linux-amd64 ./cmd/zylos-node
+GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o dist/zylos-node-darwin-arm64 ./cmd/zylos-node
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/zylos-node-windows-amd64.exe ./cmd/zylos-node
+```
+
+For all supported targets and a `SHA256SUMS` manifest, run
+`bash scripts/build-release.sh`.
+
+The installed configuration is stored per user: `~/.config/zylos-node` on
+Linux, `~/Library/Application Support/ZylosNode` on macOS, and `%APPDATA%\\ZylosNode`
+on Windows. It contains the node credential and must not be copied or shared.

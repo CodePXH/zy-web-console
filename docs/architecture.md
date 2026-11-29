@@ -68,5 +68,6 @@ than attempting a partial task.
 
 CI should validate plugin manifests, run Node and Go tests, validate schemas,
 cross-compile Agent binaries, and run a simulated Node end-to-end test before a
-release. P0 ships a dependency-free Node.js 22 Agent for enrollment and
-heartbeats; a Go binary remains the intended production distribution target.
+release. P0 ships a Go Agent for enrollment and heartbeats, compiled into
+platform-specific standalone binaries; it has no runtime dependency on Node.js
+or Go on the managed device.

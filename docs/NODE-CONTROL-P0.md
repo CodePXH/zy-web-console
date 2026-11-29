@@ -26,16 +26,17 @@ open **Nodes** as an administrator. This P0 UI is admin-only.
 
 1. In **Nodes**, create an enrollment code. It is displayed only once and
    expires after 1–60 minutes (15 minutes by default).
-2. Copy `apps/node-agent` to the managed device. Node.js 22 or later is
-   required for P0.
+2. Download the matching `zylos-node` Go release binary to the managed device.
+   The device needs no Node.js, Go, npm, or other runtime. On macOS and Linux,
+   make it executable with `chmod 0755 zylos-node`.
 3. Run the Agent with the full public Zylos URL:
 
    ```bash
-   node bin/zylos-node.mjs enroll \
+   ./zylos-node enroll \
      --server https://zylos.example \
      --code '<one-time-code>' \
      --name 'Linux-build-01'
-   node bin/zylos-node.mjs run
+   ./zylos-node run
    ```
 
    If Zylos is reverse-proxied below `/console`, use
@@ -60,6 +61,6 @@ credential. Re-enrolling the device requires a new one-time code.
   hashes.
 - Enrollment attempts are rate-limited in memory. Place the public console
   behind normal reverse-proxy rate limiting as well.
-- The Node Agent currently runs in a terminal. Service installation and a Go
-  binary are later packaging work, not a reason to grant elevated privileges
-  today.
+- The Node Agent is a Go binary and currently runs in a terminal. Service
+  installation is later packaging work, not a reason to grant elevated
+  privileges today.

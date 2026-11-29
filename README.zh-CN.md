@@ -114,7 +114,7 @@ node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 │   └── skills/                               # Codex 维护说明
 ├── apps/                                     # 可独立部署的应用
 │   ├── control-plane/                        # 预留：Zylos Node Control 云端控制面
-│   └── node-agent/                           # 预留：Go 跨平台节点 Agent
+│   └── node-agent/                           # Go 跨平台 P0 节点 Agent 源码与发布工具
 ├── packages/                                 # 协议、策略、UI、i18n、审计等复用模块
 ├── schemas/                                  # 版本化 API、任务和策略契约
 ├── deploy/                                   # 后续服务与安装包资源
@@ -122,7 +122,7 @@ node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 └── .agents/plugins/marketplace.json          # Codex 插件市场清单
 ```
 
-`plugins/zylos-project-workspaces/` 刻意保留在 `plugins/` 目录：这是 marketplace 已发布的安装入口，不能随意移动。Node Control 相关目录当前仅为工程边界与文档骨架，尚不包含远程控制功能。
+`plugins/zylos-project-workspaces/` 刻意保留在 `plugins/` 目录：这是 marketplace 已发布的安装入口，不能随意移动。`apps/node-agent/` 已提供 Go 版 P0 节点 Agent，用于安全注册与心跳；它不具备命令执行或文件访问能力。
 
 请以 [架构说明](docs/architecture.md)、[英文安装说明](docs/INSTALL.md) 与[中文安装说明](docs/INSTALL.zh-CN.md)为准。
 
