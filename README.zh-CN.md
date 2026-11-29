@@ -1,6 +1,6 @@
 # Zylos 控制台定制插件
 
-这是一个面向 Zylos 的本地插件市场仓库，用于保存并复用 Web Console 与项目工作区的自定义能力。它的目标是让自研功能不再散落在 Zylos Core 管理的运行目录中，并能在 Core 升级后以安全、可验证的方式恢复。
+这是一个面向 Zylos 的本地插件市场仓库，用于保存并复用 Web Console 与项目工作区的自定义能力。仓库已按 Monorepo 方式整理：现有可安装插件保持稳定入口，未来的云端控制面和跨平台节点 Agent 将在清晰边界内逐步加入。它的目标是让自研功能不再散落在 Zylos Core 管理的运行目录中，并能在 Core 升级后以安全、可验证的方式恢复。
 
 ## 包含的能力
 
@@ -25,7 +25,7 @@
 
 升级 Zylos Core 后，`apply-overrides.mjs` 会将“升级后的当前文件、基线文件和定制文件”进行三方合并。它会先完成所有文件的预演；只要其中一个文件有冲突，就不会写入任何运行文件。因此不会通过复制旧版本的方式覆盖新版 Core。
 
-## 在其他机器安装
+## 安装现有 Web Console 插件
 
 这是 Zylos 集成插件，不是可独立部署的 Zylos 程序。仅应在 Zylos 已经正常运行、且已安装 `web-console` 与 `comm-bridge` 服务的机器上安装。还需要 Git、Node.js、Codex CLI，以及该 Zylos 部署所使用的进程管理器（通常为 PM2）。
 
@@ -38,13 +38,13 @@ codex --version
 pm2 list
 ```
 
-请使用 HTTPS 克隆公开仓库，无需配置 GitHub SSH Key。随后在克隆目录中执行：
+请使用 HTTPS 克隆公开仓库，无需配置 GitHub SSH Key。不要只复制 `overrides/` 目录，必须保留完整仓库和 marketplace 路径。随后在克隆目录中执行：
 
 ```bash
 git clone https://github.com/CodePXH/zy-web-console.git
 cd zy-web-console
 
-# 将当前仓库注册为本地 Codex 插件市场，并安装插件
+# 将当前仓库注册为本地 Codex 插件市场（每台机器首次安装时执行一次），并安装插件
 codex plugin marketplace add "$PWD"
 codex plugin add zylos-project-workspaces@zy-web-console
 
@@ -61,7 +61,7 @@ pm2 reload web-console c4-dispatcher
 node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 ```
 
-`codex plugin marketplace add` 仅把本地克隆目录注册为 Codex 插件市场；`codex plugin add` 才会安装插件。`--apply` 会修改 Zylos 的运行源文件，并在插件目录下为实际变化的文件创建带时间戳的备份。插件安装后不要删除该克隆目录，Codex 仍会将它作为 marketplace 源。
+`codex plugin marketplace add` 仅把本地克隆目录注册为 Codex 插件市场；`codex plugin add` 才会安装插件。`--apply` 会修改 Zylos 的运行源文件，并在插件目录下为实际变化的文件创建带时间戳的备份。插件安装后不要删除或移动该克隆目录，Codex 仍会将它作为 marketplace 源。
 
 默认会操作 `~/zylos`。如果 Zylos 安装在其他位置，请通过 `ZYLOS_DIR` 指定：
 
@@ -104,18 +104,24 @@ node plugins/zylos-project-workspaces/scripts/verify-project-workspaces.mjs
 
 ```text
 .
-├── .agents/plugins/marketplace.json         # Codex 插件市场清单
-├── marketplace.json                         # 兼容旧版 Codex 的市场清单
-├── README.md                                # English documentation
-└── plugins/
-    └── zylos-project-workspaces/
-        ├── .codex-plugin/plugin.json        # 插件清单
-        ├── baseline/                         # Zylos Core 基线文件
-        ├── overrides/                        # 本地定制文件
-        ├── scripts/                          # 合并和验证脚本
-        ├── skills/                           # Codex 维护说明
-        └── compatibility/                    # 兼容层说明
+├── plugins/zylos-project-workspaces/         # 可安装插件；稳定 marketplace 路径
+│   ├── baseline/                             # Zylos Core 基线文件
+│   ├── overrides/                            # 本地定制文件
+│   ├── scripts/                              # 合并和验证脚本
+│   └── skills/                               # Codex 维护说明
+├── apps/                                     # 可独立部署的应用
+│   ├── control-plane/                        # 预留：Zylos Node Control 云端控制面
+│   └── node-agent/                           # 预留：Go 跨平台节点 Agent
+├── packages/                                 # 协议、策略、UI、i18n、审计等复用模块
+├── schemas/                                  # 版本化 API、任务和策略契约
+├── deploy/                                   # 后续服务与安装包资源
+├── docs/                                     # 架构与中英文安装说明
+└── .agents/plugins/marketplace.json          # Codex 插件市场清单
 ```
+
+`plugins/zylos-project-workspaces/` 刻意保留在 `plugins/` 目录：这是 marketplace 已发布的安装入口，不能随意移动。Node Control 相关目录当前仅为工程边界与文档骨架，尚不包含远程控制功能。
+
+请以 [架构说明](docs/architecture.md)、[英文安装说明](docs/INSTALL.md) 与[中文安装说明](docs/INSTALL.zh-CN.md)为准。
 
 ## 安全边界
 
