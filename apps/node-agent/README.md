@@ -3,6 +3,9 @@
 P0 implements enrollment and authenticated WebSocket heartbeats only. It does
 not execute commands, access files, or expose MCP tools.
 
+Release changes and upgrade guidance are tracked in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## Delivery and requirements
 
 The Agent is a Go program. Users install a platform-specific `zylos-node`

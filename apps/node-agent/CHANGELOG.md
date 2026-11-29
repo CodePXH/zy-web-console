@@ -1,0 +1,22 @@
+# Zylos Node Agent changelog
+
+## v0.1.0-p0 — 2026-11-29
+
+First standalone Go release of Zylos Node Agent P0.
+
+- Replaces the Node.js prototype with native Go binaries for macOS, Linux, and
+  Windows; managed devices no longer require Node.js, npm, or Go.
+- Preserves the Node Control P0 enrollment, permanent-per-node credential,
+  authenticated WebSocket heartbeat, online/offline status, and administrator
+  revocation protocol.
+- Contains no remote command, process, file, I/O, or MCP execution capability.
+
+### Upgrade notes
+
+- This is the first distributable Go Agent release. Existing Node.js prototype
+  installations should be revoked in **Nodes**, then re-enrolled with the
+  matching Go binary.
+- New deployments should use the Go binary only. Run `zylos-node enroll` once,
+  then run `zylos-node run`.
+- Verify downloaded files with the published `SHA256SUMS` asset before running
+  them. Do not run the Agent as root or Administrator.
