@@ -281,6 +281,13 @@ try {
 // Track connected WebSocket clients
 const clients = new Set();
 
+function revokeUserClients(userId) {
+  for (const client of clients) {
+    if (client.identity?.user?.id !== userId) continue;
+    try { client.ws.close(4001, 'Session replaced'); } catch { /* socket already closed */ }
+  }
+}
+
 // Last known state for change detection
 let lastStatus = null;
 let lastMessageId = 0;
@@ -1182,11 +1189,30 @@ app.post('/api/auth', (req, res) => {
     return res.status(401).json({ success: false, error: 'Incorrect username or password' });
   }
 
-  const token = sessionStore.create(user.id);
+  const token = sessionStore.replaceForUser(user.id);
   usageAudit.log({ userId: user.id, eventType: 'login_success' });
   const maxAge = remember !== false ? `; Max-Age=${sessionStore.maxAgeSec}` : '';
   res.setHeader('Set-Cookie', `wc_session=${token}; Path=/; HttpOnly; SameSite=Strict${maxAge}`);
+  res.on('finish', () => setTimeout(() => revokeUserClients(user.id), 100));
   res.json({ success: true, timezone: ENV.TZ || null, user });
+});
+
+/**
+ * Change the current user's password and rotate their exclusive session.
+ */
+app.post('/api/auth/password', (req, res) => {
+  const identity = getIdentity(req);
+  if (!identity) return res.status(401).json({ success: false, error: 'Authentication required' });
+  try {
+    const user = userStore.changePassword(identity.user.id, req.body.currentPassword, req.body.newPassword);
+    const token = sessionStore.replaceForUser(user.id);
+    usageAudit.log({ userId: user.id, eventType: 'password_changed' });
+    res.setHeader('Set-Cookie', `wc_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${sessionStore.maxAgeSec}`);
+    res.on('finish', () => setTimeout(() => revokeUserClients(user.id), 100));
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
 });
 
 /**

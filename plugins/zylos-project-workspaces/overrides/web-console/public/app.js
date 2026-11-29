@@ -342,9 +342,13 @@ class ZylosConsole {
         }
       };
 
-      this.ws.onclose = () => {
+      this.ws.onclose = (event) => {
         console.log('WebSocket disconnected');
         this.updateConnectionStatus(false);
+        if (event.code === 4001) {
+          window.location.reload();
+          return;
+        }
         this.scheduleReconnect();
       };
 
@@ -1155,7 +1159,7 @@ function showLogoutButton(basePath, user) {
 const usageEventLabels = {
   login_success: 'signedIn', project_created: 'projectCreated', project_deleted: 'projectDeleted',
   conversation_created: 'conversationCreated', conversation_deleted: 'conversationDeleted',
-  message_sent: 'messageSent', attachment_uploaded: 'attachmentUploaded'
+  message_sent: 'messageSent', attachment_uploaded: 'attachmentUploaded', password_changed: 'passwordUpdated'
 };
 
 function formatUsageTime(timestamp) {
@@ -1427,6 +1431,44 @@ function setupAccountManagement(basePath, user) {
   });
 }
 
+function setupPasswordChange(basePath) {
+  const button = document.getElementById('change-password-btn');
+  const modal = document.getElementById('change-password-modal');
+  const form = document.getElementById('change-password-form');
+  const error = document.getElementById('change-password-error');
+  if (!button || !modal || !form || !error) return;
+  button.style.display = '';
+  button.addEventListener('click', () => {
+    error.textContent = '';
+    form.reset();
+    modal.hidden = false;
+    document.getElementById('current-password')?.focus();
+  });
+  document.getElementById('close-change-password-modal')?.addEventListener('click', () => { modal.hidden = true; });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    error.textContent = '';
+    const currentPassword = document.getElementById('current-password').value;
+    const newPassword = document.getElementById('next-password').value;
+    const confirmPassword = document.getElementById('confirm-password').value;
+    if (newPassword !== confirmPassword) {
+      error.textContent = t('passwordsDoNotMatch');
+      return;
+    }
+    const response = await fetch(`${basePath}/api/auth/password`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      error.textContent = result.error || t('unavailable');
+      return;
+    }
+    window.alert(t('passwordUpdated'));
+    window.location.reload();
+  });
+}
+
 /**
  * Auth guard - check if login is required before showing chat
  */
@@ -1451,6 +1493,7 @@ async function checkAuth() {
       setupOperationsDashboard(basePath, auth.user);
       setupUsageAudit(basePath, auth.user);
       setupAccountManagement(basePath, auth.user);
+      setupPasswordChange(basePath);
       new ZylosConsole(auth.timezone, auth.user);
       return;
     }
@@ -1482,6 +1525,7 @@ async function checkAuth() {
         setupOperationsDashboard(basePath, result.user);
         setupUsageAudit(basePath, result.user);
         setupAccountManagement(basePath, result.user);
+        setupPasswordChange(basePath);
         new ZylosConsole(result.timezone, result.user);
       } else {
         loginError.textContent = result.error || 'Login failed';

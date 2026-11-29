@@ -92,6 +92,7 @@ export class SessionStore {
       get: db.prepare('SELECT token, user_id FROM sessions WHERE token = ? AND last_seen_at >= ?'),
       add: db.prepare('INSERT OR REPLACE INTO sessions (token, user_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)'),
       del: db.prepare('DELETE FROM sessions WHERE token = ?'),
+      delByUser: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
       delStale: db.prepare('DELETE FROM sessions WHERE token = ? AND last_seen_at < ?'),
       touch: db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token = ?'),
       cleanup: db.prepare('DELETE FROM sessions WHERE last_seen_at < ?'),
@@ -122,6 +123,16 @@ export class SessionStore {
     return token;
   }
 
+  replaceForUser(userId) {
+    const token = crypto.randomBytes(32).toString('hex');
+    const now = Date.now();
+    this.db.transaction(() => {
+      this._stmts.delByUser.run(userId);
+      this._stmts.add.run(token, userId || null, now, now);
+    })();
+    return token;
+  }
+
   delete(token) {
     this._stmts.del.run(token);
   }
@@ -145,11 +156,13 @@ export class UserStore {
     this._stmts = {
       byUsername: db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE AND disabled_at IS NULL'),
       byId: db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ? AND disabled_at IS NULL'),
+      credentialsById: db.prepare('SELECT * FROM users WHERE id = ? AND disabled_at IS NULL'),
       count: db.prepare('SELECT COUNT(*) AS count FROM users WHERE disabled_at IS NULL'),
       list: db.prepare('SELECT id, username, role, created_at FROM users WHERE disabled_at IS NULL ORDER BY created_at ASC'),
       insert: db.prepare('INSERT INTO users (id, username, password_hash, password_salt, role, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
       disable: db.prepare("UPDATE users SET disabled_at = ? WHERE id = ? AND role != 'admin'"),
       deleteSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
+      updatePassword: db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ? AND disabled_at IS NULL'),
     };
   }
 
@@ -185,6 +198,19 @@ export class UserStore {
     if (!user) return null;
     const candidate = hashPassword(password, user.password_salt).hash;
     if (candidate.length !== user.password_hash.length || !crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(user.password_hash))) return null;
+    return { id: user.id, username: user.username, role: user.role, created_at: user.created_at };
+  }
+
+  changePassword(id, currentPassword, nextPassword) {
+    const user = this._stmts.credentialsById.get(id);
+    if (!user) throw new Error('User not found');
+    const candidate = hashPassword(currentPassword, user.password_salt).hash;
+    if (candidate.length !== user.password_hash.length || !crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(user.password_hash))) {
+      throw new Error('Current password is incorrect');
+    }
+    const safePassword = UserStore.validatePassword(nextPassword);
+    const { salt, hash } = hashPassword(safePassword);
+    this._stmts.updatePassword.run(hash, salt, id);
     return { id: user.id, username: user.username, role: user.role, created_at: user.created_at };
   }
 

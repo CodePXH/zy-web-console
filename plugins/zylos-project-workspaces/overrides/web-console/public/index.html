@@ -36,6 +36,7 @@
         <span id="current-user"></span>
         <button class="account-btn" id="guide-btn" style="display:none" data-i18n="skillsGuide">Skills &amp; guide</button>
         <button class="account-btn" id="usage-btn" style="display:none" data-i18n="myUsage">My usage</button>
+        <button class="account-btn" id="change-password-btn" style="display:none" data-i18n="changePassword">Change password</button>
         <button class="account-btn" id="dashboard-btn" style="display:none" data-i18n="dashboard">Operations dashboard</button>
         <button class="account-btn" id="audit-btn" style="display:none" data-i18n="usageAudit">Usage audit</button>
         <button class="account-btn" id="account-btn" style="display:none" data-i18n="manageAccounts">Manage accounts</button>
@@ -112,6 +113,19 @@
       </form>
       <p class="modal-error" id="account-error"></p>
       <div id="user-list" class="user-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="change-password-modal" hidden>
+    <div class="modal password-modal" role="dialog" aria-modal="true" aria-labelledby="change-password-modal-title">
+      <div class="modal-header"><h2 id="change-password-modal-title" data-i18n="changePasswordTitle">Change password</h2><button id="close-change-password-modal" class="modal-close" aria-label="Close">×</button></div>
+      <form id="change-password-form" class="password-change-form">
+        <input id="current-password" type="password" autocomplete="current-password" required data-i18n-placeholder="currentPassword" placeholder="Current password">
+        <input id="next-password" type="password" autocomplete="new-password" minlength="10" required data-i18n-placeholder="newPassword" placeholder="New password (at least 10 characters)">
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="10" required data-i18n-placeholder="confirmPassword" placeholder="Confirm new password">
+        <button type="submit" data-i18n="updatePassword">Update password</button>
+      </form>
+      <p class="modal-error" id="change-password-error"></p>
     </div>
   </div>
 
