@@ -138,7 +138,7 @@ header h1 {
 }
 .language-toggle { border: 1px solid var(--border-color); border-radius: .4rem; padding: .35rem .5rem; background: var(--bg-tertiary); color: var(--text-primary); font-size: .74rem; cursor: pointer; }
 .language-toggle:hover { border-color: var(--accent); color: var(--accent); }
-.login-language-toggle { position: absolute; top: .8rem; right: .8rem; }
+.login-language-toggle { position: absolute; top: .8rem; right: .8rem; z-index: 1; width: auto; min-width: 3.25rem; padding: .35rem .5rem; }
 .login-box { position: relative; }
 
 .model-info {
@@ -783,7 +783,7 @@ header h1 {
   box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
-.login-box button {
+.login-box button:not(.login-language-toggle) {
   width: 100%;
   padding: 0.75rem;
   border: none;
@@ -796,7 +796,7 @@ header h1 {
   transition: background-color 0.2s, box-shadow 0.2s;
 }
 
-.login-box button:hover {
+.login-box button:not(.login-language-toggle):hover {
   background-color: var(--accent-hover);
   box-shadow: 0 0 16px var(--accent-glow);
 }
