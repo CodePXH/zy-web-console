@@ -22,18 +22,12 @@ jobs:
           go test ./...
           VERSION="$GITHUB_REF_NAME" bash scripts/build-release.sh
       - name: Create GitHub Release and upload packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --title "Zylos Node Agent $GITHUB_REF_NAME" \
-              --notes-file apps/node-agent/CHANGELOG.md
-            gh release upload "$GITHUB_REF_NAME" apps/node-agent/dist/packages/* apps/node-agent/dist/SHA256SUMS \
-              --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" apps/node-agent/dist/packages/* apps/node-agent/dist/SHA256SUMS \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Zylos Node Agent $GITHUB_REF_NAME" \
-              --notes-file apps/node-agent/CHANGELOG.md
-          fi
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Zylos Node Agent ${{ github.ref_name }}
+          body_path: apps/node-agent/CHANGELOG.md
+          files: |
+            apps/node-agent/dist/packages/*.tar.gz
+            apps/node-agent/dist/SHA256SUMS
+          fail_on_unmatched_files: true
+          overwrite_files: true
