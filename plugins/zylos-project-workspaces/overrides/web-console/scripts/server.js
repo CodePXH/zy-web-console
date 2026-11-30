@@ -1360,7 +1360,11 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Serve index.html for root
+// Serve index.html for root and the direct administrator node-management entry.
+app.get(['/nodeControl', '/nodeControl/'], (req, res) => {
+  res.sendFile(path.join(SKILL_ROOT, 'public', 'index.html'));
+});
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(SKILL_ROOT, 'public', 'index.html'));
 });

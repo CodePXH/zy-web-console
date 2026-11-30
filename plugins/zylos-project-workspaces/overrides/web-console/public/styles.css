@@ -837,6 +837,16 @@ header h1 {
 .node-enrollment-result { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; padding: .7rem .8rem; border: 1px solid rgba(77, 217, 208, .45); border-radius: .6rem; background: rgba(77, 217, 208, .08); }
 .node-enrollment-result code { overflow-wrap: anywhere; color: var(--accent); user-select: all; }
 .node-enrollment-result small { width: 100%; color: var(--text-secondary); }
+.node-detail { padding: .2rem 0 .4rem; }
+.node-detail-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.node-detail-heading h3 { margin: 0; color: var(--text-primary); font-size: 1.05rem; }
+.node-back, .node-open { border: 1px solid var(--border-color); border-radius: .55rem; padding: .4rem .6rem; color: var(--text-primary); background: var(--bg-tertiary); cursor: pointer; }
+.node-open { margin-right: .4rem; color: var(--accent); }
+.node-detail-grid { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); margin: 0 0 1rem; border-top: 1px solid var(--border-color); }
+.node-detail-grid dt, .node-detail-grid dd { margin: 0; padding: .65rem .75rem; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
+.node-detail-grid dt { color: var(--text-secondary); font-size: .78rem; }
+.node-detail-grid dd { color: var(--text-primary); }
+.node-capabilities { margin: 0 0 1rem; padding: .7rem .8rem; border: 1px solid rgba(77, 217, 208, .35); border-radius: .6rem; color: var(--text-secondary); line-height: 1.5; }
 .nodes-list { max-height: min(48dvh, 460px); overflow: auto; border: 1px solid var(--border-color); border-radius: .65rem; }
 .nodes-list table { width: 100%; border-collapse: collapse; font-size: .84rem; }
 .nodes-list th, .nodes-list td { padding: .7rem; border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: middle; }
@@ -940,6 +950,9 @@ header h1 {
   .dashboard-monitoring { grid-template-columns: 1fr; }
   .dashboard-monitoring div:nth-last-child(2) { border-bottom: 1px solid rgba(36,52,71,.8); }
   .node-enrollment-form { grid-template-columns: 1fr; }
+  .node-detail-grid { grid-template-columns: 1fr; }
+  .node-detail-grid dt { padding-bottom: .2rem; border-bottom: 0; }
+  .node-detail-grid dd { padding-top: .2rem; }
   .nodes-list { max-height: 42dvh; }
   .nodes-list table { min-width: 680px; }
 }

@@ -1439,9 +1439,32 @@ function setupNodeControl(basePath, user) {
   const form = document.getElementById('node-enrollment-form');
   const result = document.getElementById('node-enrollment-result');
   const list = document.getElementById('nodes-list');
-  if (!button || !modal || !close || !form || !result || !list) return;
+  const detail = document.getElementById('node-detail');
+  if (!button || !modal || !close || !form || !result || !list || !detail) return;
   button.style.display = '';
   let refreshTimer = null;
+  const showList = () => {
+    detail.hidden = true;
+    form.hidden = false;
+    list.hidden = false;
+  };
+  const renderDetail = (node) => {
+    form.hidden = true;
+    list.hidden = true;
+    detail.hidden = false;
+    detail.textContent = '';
+    const heading = document.createElement('div'); heading.className = 'node-detail-heading';
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'node-back'; back.textContent = `← ${t('nodeBack')}`; back.addEventListener('click', showList);
+    const title = document.createElement('h3'); title.textContent = node.name;
+    heading.append(back, title); detail.appendChild(heading);
+    const table = document.createElement('dl'); table.className = 'node-detail-grid';
+    [[t('nodeStatus'), t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`)], [t('nodeId'), node.id], [t('nodePlatform'), node.platform], [t('nodeArchitecture'), node.architecture], [t('nodeVersion'), node.agent_version], [t('nodeEnrolled'), formatUsageTime(node.enrolled_at)], [t('nodeLastSeen'), formatUsageTime(node.last_seen_at)]].forEach(([label, value]) => { const term = document.createElement('dt'); term.textContent = label; const description = document.createElement('dd'); description.textContent = value; table.append(term, description); });
+    detail.appendChild(table);
+    const capabilities = document.createElement('p'); capabilities.className = 'node-capabilities'; capabilities.textContent = `${t('nodeCapabilities')}: ${t('nodeP0Capabilities')}`; detail.appendChild(capabilities);
+    if (node.status !== 'revoked') {
+      const revoke = document.createElement('button'); revoke.className = 'node-revoke'; revoke.textContent = t('revokeNode'); revoke.addEventListener('click', async () => { if (!window.confirm(t('revokeNodeConfirm', { node: node.name }))) return; const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(node.id)}/revoke`, { method: 'POST' }); if (!response.ok) window.alert((await response.json()).error || t('unavailable')); else { showList(); await loadNodes(); } }); detail.appendChild(revoke);
+    }
+  };
   const render = (nodes) => {
     list.textContent = '';
     if (!nodes?.length) {
@@ -1461,6 +1484,7 @@ function setupNodeControl(basePath, user) {
       const status = document.createElement('td'); const badge = document.createElement('span'); badge.className = `node-status node-status-${node.status}`; badge.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`); status.appendChild(badge);
       const seen = document.createElement('td'); seen.textContent = formatUsageTime(node.last_seen_at);
       const actions = document.createElement('td');
+      const open = document.createElement('button'); open.className = 'node-open'; open.textContent = t('nodeOpen'); open.addEventListener('click', () => renderDetail(node)); actions.appendChild(open);
       if (node.status !== 'revoked') {
         const revoke = document.createElement('button'); revoke.className = 'node-revoke'; revoke.textContent = t('revokeNode');
         revoke.addEventListener('click', async () => {
@@ -1483,6 +1507,7 @@ function setupNodeControl(basePath, user) {
   };
   const closeModal = () => {
     modal.hidden = true;
+    showList();
     if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
   button.addEventListener('click', async () => {
@@ -1490,6 +1515,7 @@ function setupNodeControl(basePath, user) {
     try { await loadNodes(); } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); }
     if (!refreshTimer) refreshTimer = setInterval(() => { if (!modal.hidden) loadNodes().catch(() => {}); }, 15_000);
   });
+  if (window.location.pathname.replace(/\/$/, '').endsWith('/nodeControl')) setTimeout(() => button.click(), 0);
   close.addEventListener('click', closeModal);
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); result.hidden = true; result.textContent = '';
