@@ -1,5 +1,11 @@
 # Zylos Node Agent changelog
 
+## v0.1.1-p1.1 — 2026-11-30
+
+- Adds protocol v2 capability and runtime connection-state reporting.
+- Records reconnect attempts and supports diagnostic/task-state acknowledgements.
+- Remains non-executing: no remote commands, processes, files, I/O, or MCP tools.
+
 ## v0.1.0-p0 — 2026-11-29
 
 First standalone Go release of Zylos Node Agent P0.

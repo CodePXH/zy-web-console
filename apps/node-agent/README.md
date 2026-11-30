@@ -1,7 +1,8 @@
-# Zylos Node Agent — P0
+# Zylos Node Agent — P1.1
 
-P0 implements enrollment and authenticated WebSocket heartbeats only. It does
-not execute commands, access files, or expose MCP tools.
+P1.1 implements enrollment, authenticated WebSocket heartbeats, capability
+reporting, and connection diagnostics. It does not execute commands, access
+files, or expose MCP tools.
 
 Release changes and upgrade guidance are tracked in
 [CHANGELOG.md](CHANGELOG.md).
@@ -58,7 +59,7 @@ GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o dist/zylos-node
 ```
 
 For all supported target archives and a `SHA256SUMS` manifest, run
-`VERSION=v0.1.0-p0 bash scripts/build-release.sh`.
+`VERSION=v0.1.1-p1.1 bash scripts/build-release.sh`.
 
 Tagged `v*` releases are built and published automatically by GitHub Actions.
 Each release uploads six platform/architecture archives and a `SHA256SUMS`

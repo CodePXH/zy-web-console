@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	agentVersion    = "0.1.0-p0-go"
-	protocolVersion = 1
+	agentVersion    = "0.1.1-p1.1-go"
+	protocolVersion = 2
 )
 
 type metadata struct {
@@ -18,6 +18,9 @@ type metadata struct {
 	Platform     string `json:"platform"`
 	Architecture string `json:"architecture"`
 	AgentVersion string `json:"agent_version"`
+	Capabilities []string `json:"capabilities,omitempty"`
+	ConnectionState string `json:"connection_state,omitempty"`
+	ReconnectAttempts int `json:"reconnect_attempts,omitempty"`
 }
 
 func nodeMetadata(name string) metadata {
@@ -34,7 +37,7 @@ func nodeMetadata(name string) metadata {
 	if platform == "windows" {
 		platform = "win32"
 	}
-	return metadata{Name: name, Platform: platform, Architecture: runtime.GOARCH, AgentVersion: agentVersion}
+	return metadata{Name: name, Platform: platform, Architecture: runtime.GOARCH, AgentVersion: agentVersion, Capabilities: []string{"heartbeat", "diagnostics", "task-state"}}
 }
 
 func normalizeServerURL(raw string) (*url.URL, error) {

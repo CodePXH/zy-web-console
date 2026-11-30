@@ -87,10 +87,14 @@ function openDb(dbPath = DB_PATH) {
       platform TEXT NOT NULL,
       architecture TEXT NOT NULL,
       agent_version TEXT NOT NULL,
+      capabilities_json TEXT NOT NULL DEFAULT '[]',
       secret_hash TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'offline',
       enrolled_at INTEGER NOT NULL,
       last_seen_at INTEGER,
+      last_connected_at INTEGER,
+      connection_count INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
       revoked_at INTEGER
     );
     CREATE TABLE IF NOT EXISTS node_audit_events (
@@ -113,6 +117,11 @@ function openDb(dbPath = DB_PATH) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at DESC)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_native_token_usage_user_date ON native_token_usage(user_id, usage_date DESC)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_nodes_owner_seen ON nodes(owner_user_id, last_seen_at DESC)');
+  const nodeColumns = db.prepare("PRAGMA table_info(nodes)").all().map((column) => column.name);
+  if (!nodeColumns.includes('capabilities_json')) db.exec("ALTER TABLE nodes ADD COLUMN capabilities_json TEXT NOT NULL DEFAULT '[]'");
+  if (!nodeColumns.includes('last_connected_at')) db.exec('ALTER TABLE nodes ADD COLUMN last_connected_at INTEGER');
+  if (!nodeColumns.includes('connection_count')) db.exec('ALTER TABLE nodes ADD COLUMN connection_count INTEGER NOT NULL DEFAULT 0');
+  if (!nodeColumns.includes('last_error')) db.exec('ALTER TABLE nodes ADD COLUMN last_error TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS idx_node_audit_events_node_created ON node_audit_events(node_id, created_at DESC)');
   return db;
 }
@@ -511,13 +520,15 @@ export class NodeControlStore {
     this._findEnrollment = db.prepare('SELECT * FROM node_enrollment_tokens WHERE token_hash = ?');
     this._consumeEnrollment = db.prepare('UPDATE node_enrollment_tokens SET used_at = ?, node_id = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?');
     this._insertNode = db.prepare(`INSERT INTO nodes
-      (id, owner_user_id, name, platform, architecture, agent_version, secret_hash, status, enrolled_at, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?)`);
+      (id, owner_user_id, name, platform, architecture, agent_version, capabilities_json, secret_hash, status, enrolled_at, last_seen_at)
+      VALUES (?, ?, ?, ?, ?, ?, '[]', ?, 'offline', ?, ?)`);
     this._findNode = db.prepare('SELECT * FROM nodes WHERE id = ?');
-    this._listNodes = db.prepare(`SELECT id, owner_user_id, name, platform, architecture, agent_version, status, enrolled_at, last_seen_at, revoked_at
+    this._listNodes = db.prepare(`SELECT id, owner_user_id, name, platform, architecture, agent_version, capabilities_json, status, enrolled_at, last_seen_at, last_connected_at, connection_count, last_error, revoked_at
       FROM nodes WHERE revoked_at IS NULL ORDER BY last_seen_at DESC, enrolled_at DESC`);
-    this._touchNode = db.prepare(`UPDATE nodes SET status = 'online', last_seen_at = ?, platform = ?, architecture = ?, agent_version = ?
+    this._touchNode = db.prepare(`UPDATE nodes SET status = 'online', last_seen_at = ?, platform = ?, architecture = ?, agent_version = ?, capabilities_json = ?, last_error = NULL
       WHERE id = ? AND revoked_at IS NULL`);
+    this._connectNode = db.prepare('UPDATE nodes SET status = \'online\', last_connected_at = ?, connection_count = connection_count + 1, last_error = NULL WHERE id = ? AND revoked_at IS NULL');
+    this._errorNode = db.prepare('UPDATE nodes SET last_error = ? WHERE id = ? AND revoked_at IS NULL');
     this._offlineNode = db.prepare(`UPDATE nodes SET status = 'offline' WHERE id = ? AND revoked_at IS NULL`);
     this._revokeNode = db.prepare(`UPDATE nodes SET status = 'revoked', revoked_at = ? WHERE id = ? AND revoked_at IS NULL`);
     this._audit = db.prepare(`INSERT INTO node_audit_events (node_id, actor_user_id, event_type, details_json, created_at)
@@ -567,11 +578,21 @@ export class NodeControlStore {
     return node;
   }
 
-  heartbeat(nodeId, { platform, architecture, agentVersion } = {}) {
+  heartbeat(nodeId, { platform, architecture, agentVersion, capabilities } = {}) {
     const node = this._findNode.get(nodeId);
     if (!node || node.revoked_at) return false;
-    const updated = this._touchNode.run(Date.now(), String(platform || node.platform).toLowerCase(), String(architecture || node.architecture).toLowerCase(), String(agentVersion || node.agent_version).slice(0, 40), nodeId);
+    const safeCapabilities = Array.isArray(capabilities) ? capabilities.filter((item) => typeof item === 'string').map((item) => item.slice(0, 60)).slice(0, 32) : [];
+    const updated = this._touchNode.run(Date.now(), String(platform || node.platform).toLowerCase(), String(architecture || node.architecture).toLowerCase(), String(agentVersion || node.agent_version).slice(0, 40), JSON.stringify(safeCapabilities), nodeId);
     return updated.changes === 1;
+  }
+
+  connected(nodeId, details = {}) {
+    const now = Date.now();
+    this._connectNode.run(now, nodeId);
+    this.audit({ nodeId, eventType: 'node_connected', details: { protocol_version: details.protocolVersion, capabilities: details.capabilities || [] } });
+  }
+  recordError(nodeId, error) {
+    this._errorNode.run(String(error || 'Unknown node error').slice(0, 300), nodeId);
   }
 
   markOffline(nodeId) { this._offlineNode.run(nodeId); }
@@ -584,6 +605,7 @@ export class NodeControlStore {
     const staleBefore = Date.now() - 90 * 1000;
     return this._listNodes.all().map((node) => ({
       ...node,
+      capabilities: (() => { try { return JSON.parse(node.capabilities_json || '[]'); } catch { return []; } })(),
       status: node.status === 'online' && (!node.last_seen_at || node.last_seen_at < staleBefore) ? 'offline' : node.status
     }));
   }

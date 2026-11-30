@@ -1460,7 +1460,9 @@ function setupNodeControl(basePath, user) {
     const table = document.createElement('dl'); table.className = 'node-detail-grid';
     [[t('nodeStatus'), t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`)], [t('nodeId'), node.id], [t('nodePlatform'), node.platform], [t('nodeArchitecture'), node.architecture], [t('nodeVersion'), node.agent_version], [t('nodeEnrolled'), formatUsageTime(node.enrolled_at)], [t('nodeLastSeen'), formatUsageTime(node.last_seen_at)]].forEach(([label, value]) => { const term = document.createElement('dt'); term.textContent = label; const description = document.createElement('dd'); description.textContent = value; table.append(term, description); });
     detail.appendChild(table);
-    const capabilities = document.createElement('p'); capabilities.className = 'node-capabilities'; capabilities.textContent = `${t('nodeCapabilities')}: ${t('nodeP0Capabilities')}`; detail.appendChild(capabilities);
+    const capabilityNames = Array.isArray(node.capabilities) && node.capabilities.length ? node.capabilities.join(', ') : t('nodeP0Capabilities');
+    const capabilities = document.createElement('p'); capabilities.className = 'node-capabilities'; capabilities.textContent = `${t('nodeCapabilities')}: ${capabilityNames}`; detail.appendChild(capabilities);
+    if (node.last_error) { const error = document.createElement('p'); error.className = 'node-capabilities node-capabilities-error'; error.textContent = `${t('nodeLastError')}: ${node.last_error}`; detail.appendChild(error); }
     if (node.status !== 'revoked') {
       const revoke = document.createElement('button'); revoke.className = 'node-revoke'; revoke.textContent = t('revokeNode'); revoke.addEventListener('click', async () => { if (!window.confirm(t('revokeNodeConfirm', { node: node.name }))) return; const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(node.id)}/revoke`, { method: 'POST' }); if (!response.ok) window.alert((await response.json()).error || t('unavailable')); else { showList(); await loadNodes(); } }); detail.appendChild(revoke);
     }

@@ -22,7 +22,8 @@ const defaultHeartbeatInterval = 30 * time.Second
 
 func osHostname() (string, error) { return os.Hostname() }
 
-// Run is the CLI entry point. P0 only authenticates and reports liveness.
+// Run is the CLI entry point. P1.1 reports capabilities and connection diagnostics;
+// it still does not execute remote commands or access files.
 func Run(parent context.Context, arguments []string, stdout, stderr io.Writer) error {
 	command := "help"
 	if len(arguments) > 0 {
@@ -120,12 +121,14 @@ func run(parent context.Context, stdout, stderr io.Writer) error {
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt)
 	defer stop()
 	retry := time.Second
+	reconnectAttempts := 0
 	for ctx.Err() == nil {
-		err = connectOnce(ctx, *config, stdout, stderr)
+		err = connectOnce(ctx, *config, stdout, stderr, reconnectAttempts)
 		if ctx.Err() != nil {
 			break
 		}
 		if err != nil {
+			reconnectAttempts++
 			fmt.Fprintf(stderr, "Disconnected: %v; reconnecting in %s\n", err, retry)
 		}
 		select {
@@ -143,7 +146,7 @@ func run(parent context.Context, stdout, stderr io.Writer) error {
 	return nil
 }
 
-func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer) error {
+func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer, reconnectAttempts int) error {
 	endpoint, err := socketURL(config.ServerURL)
 	if err != nil {
 		return err
@@ -154,6 +157,8 @@ func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer) e
 	}
 	defer connection.Close()
 	meta := nodeMetadata(config.Name)
+	meta.ConnectionState = "connected"
+	meta.ReconnectAttempts = reconnectAttempts
 	if err := connection.WriteJSON(struct {
 		Type            string   `json:"type"`
 		ProtocolVersion int      `json:"protocolVersion"`
@@ -259,5 +264,5 @@ func runtimeGOOS() string   { return runtime.GOOS }
 func runtimeGOARCH() string { return runtime.GOARCH }
 
 func printHelp(writer io.Writer) {
-	fmt.Fprintf(writer, "Zylos Node Agent %s\n\nCommands:\n  enroll --server <URL> --code <one-time-code> [--name <name>]\n  run\n  status\n  diagnose\n\nP0 only establishes identity and heartbeats. It cannot execute commands or access files.\n", agentVersion)
+	fmt.Fprintf(writer, "Zylos Node Agent %s\n\nCommands:\n  enroll --server <URL> --code <one-time-code> [--name <name>]\n  run\n  status\n  diagnose\n\nP1.1 reports capabilities and connection diagnostics. It cannot execute commands or access files.\n", agentVersion)
 }

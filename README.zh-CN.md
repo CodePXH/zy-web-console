@@ -19,6 +19,8 @@
 
 Node Control P0 的安装与操作说明见 [NODE-CONTROL-P0.zh-CN.md](docs/NODE-CONTROL-P0.zh-CN.md)。
 
+P1.1 诊断与能力上报说明见 [NODE-CONTROL-P1.1.md](docs/NODE-CONTROL-P1.1.md)。
+
 ## 工作原理
 
 插件保存每个自定义文件的两份快照：

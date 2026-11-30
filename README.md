@@ -29,6 +29,8 @@ revocation for macOS, Linux, and Windows devices. P0 deliberately has no
 remote-command, file, process, or MCP execution capability. See
 [Node Control P0](docs/NODE-CONTROL-P0.md).
 
+P1.1 diagnostics are documented in [NODE-CONTROL-P1.1](docs/NODE-CONTROL-P1.1.md).
+
 ## Install the existing Web Console plugin
 
 This is an integration plugin, not a standalone Zylos distribution. Install it

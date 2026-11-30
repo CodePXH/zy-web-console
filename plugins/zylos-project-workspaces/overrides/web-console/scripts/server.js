@@ -759,10 +759,11 @@ wss.on('connection', (ws, req) => {
 });
 
 /**
- * Node Control P0 channel. A connecting agent must prove possession of its
+ * Node Control channel. A connecting agent must prove possession of its
  * per-node secret in an explicit hello message before it receives an online
  * state. P0 deliberately accepts heartbeats only: no command/file/MCP event
- * is implemented on this socket.
+ * is implemented on this socket. P1.1 adds diagnostics and task-state
+ * envelopes, but does not execute tasks yet.
  */
 nodeWss.on('connection', (ws) => {
   let nodeId = null;
@@ -771,6 +772,7 @@ nodeWss.on('connection', (ws) => {
   }, 10_000);
 
   const reject = (reason) => {
+    if (nodeId) nodeControl.recordError(nodeId, reason);
     try { ws.send(JSON.stringify({ type: 'node.error', error: reason })); } catch { /* socket closed */ }
     ws.close(4003, reason);
   };
@@ -783,7 +785,7 @@ nodeWss.on('connection', (ws) => {
     let message;
     try { message = JSON.parse(String(raw)); } catch { return reject('Invalid node message'); }
     if (!nodeId) {
-      if (message?.type !== 'node.hello' || message?.protocolVersion !== 1) return reject('Unsupported node protocol');
+      if (message?.type !== 'node.hello' || ![1, 2].includes(message?.protocolVersion)) return reject('Unsupported node protocol');
       const node = nodeControl.authenticate(message.nodeId, message.token);
       if (!node) return reject('Node authentication failed');
       nodeId = node.id;
@@ -792,12 +794,20 @@ nodeWss.on('connection', (ws) => {
       if (previous && previous !== ws) previous.close(4002, 'Node connection replaced');
       nodeClients.set(nodeId, ws);
       acceptHeartbeat(message.data || {});
-      nodeControl.audit({ nodeId, eventType: 'node_connected', details: { protocol_version: 1 } });
-      ws.send(JSON.stringify({ type: 'node.ready', protocolVersion: 1, heartbeatIntervalMs: 30_000 }));
+      nodeControl.connected(nodeId, { protocolVersion: message.protocolVersion, capabilities: message.data?.capabilities });
+      ws.send(JSON.stringify({ type: 'node.ready', protocolVersion: 2, heartbeatIntervalMs: 30_000, serverCapabilities: ['heartbeat', 'diagnostics', 'task-state'] }));
       return;
     }
     if (message?.type === 'node.heartbeat') return acceptHeartbeat(message.data || {});
-    reject('Node capability is not available in P0');
+    if (message?.type === 'node.diagnostic') {
+      nodeControl.audit({ nodeId, eventType: 'node_diagnostic', details: message.data || {} });
+      return ws.send(JSON.stringify({ type: 'node.diagnostic_ack', at: Date.now() }));
+    }
+    if (message?.type === 'node.task_state') {
+      nodeControl.audit({ nodeId, eventType: 'node_task_state', details: message.data || {} });
+      return ws.send(JSON.stringify({ type: 'node.task_state_ack', at: Date.now() }));
+    }
+    reject('Unsupported node message');
   });
 
   ws.on('close', () => {
