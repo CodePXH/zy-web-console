@@ -14,13 +14,13 @@ const (
 )
 
 type metadata struct {
-	Name         string `json:"name"`
-	Platform     string `json:"platform"`
-	Architecture string `json:"architecture"`
-	AgentVersion string `json:"agent_version"`
-	Capabilities []string `json:"capabilities,omitempty"`
-	ConnectionState string `json:"connection_state,omitempty"`
-	ReconnectAttempts int `json:"reconnect_attempts,omitempty"`
+	Name              string   `json:"name"`
+	Platform          string   `json:"platform"`
+	Architecture      string   `json:"architecture"`
+	AgentVersion      string   `json:"agent_version"`
+	Capabilities      []string `json:"capabilities,omitempty"`
+	ConnectionState   string   `json:"connection_state,omitempty"`
+	ReconnectAttempts int      `json:"reconnect_attempts,omitempty"`
 }
 
 func nodeMetadata(name string) metadata {

@@ -11,8 +11,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"os/user"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -177,9 +179,94 @@ func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer, r
 }
 
 type incoming struct {
-	Type                string `json:"type"`
-	Error               string `json:"error"`
-	HeartbeatIntervalMS int    `json:"heartbeatIntervalMs"`
+	Type                string          `json:"type"`
+	Error               string          `json:"error"`
+	HeartbeatIntervalMS int             `json:"heartbeatIntervalMs"`
+	TaskID              string          `json:"taskId"`
+	Data                json.RawMessage `json:"data"`
+}
+
+type commandRequest struct {
+	TaskID    string `json:"taskId"`
+	Command   string `json:"command"`
+	TimeoutMS int    `json:"timeoutMs"`
+}
+type commandResult struct {
+	Type   string `json:"type"`
+	TaskID string `json:"taskId"`
+	Status string `json:"status"`
+	Output string `json:"output,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+type taskManager struct {
+	mu      sync.Mutex
+	cancels map[string]context.CancelFunc
+}
+
+func newTaskManager() *taskManager { return &taskManager{cancels: make(map[string]context.CancelFunc)} }
+func (m *taskManager) cancel(taskID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if cancel := m.cancels[taskID]; cancel != nil {
+		cancel()
+	}
+}
+func (m *taskManager) run(parent context.Context, connection *websocket.Conn, message incoming) {
+	var request commandRequest
+	if err := json.Unmarshal(message.Data, &request); err != nil {
+		request.TaskID, request.Command = message.TaskID, ""
+	}
+	if request.TaskID == "" {
+		request.TaskID = message.TaskID
+	}
+	if request.TimeoutMS <= 0 || request.TimeoutMS > 30_000 {
+		request.TimeoutMS = 30_000
+	}
+	ctx, cancel := context.WithTimeout(parent, time.Duration(request.TimeoutMS)*time.Millisecond)
+	m.mu.Lock()
+	m.cancels[request.TaskID] = cancel
+	m.mu.Unlock()
+	output, err := runBuiltinCommand(ctx, request.Command)
+	cancel()
+	m.mu.Lock()
+	delete(m.cancels, request.TaskID)
+	m.mu.Unlock()
+	result := commandResult{Type: "node.command_result", TaskID: request.TaskID, Status: "completed", Output: output}
+	if err != nil {
+		result.Status = "failed"
+		result.Error = err.Error()
+	}
+	if len(result.Output) > 32*1024 {
+		result.Output = result.Output[:32*1024]
+		result.Status = "failed"
+		result.Error = "command output exceeded 32 KiB"
+	}
+	_ = connection.WriteJSON(result)
+}
+
+func runBuiltinCommand(ctx context.Context, command string) (string, error) {
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	default:
+	}
+	switch command {
+	case "system_info":
+		host, _ := osHostname()
+		return fmt.Sprintf("hostname=%s\nos=%s\narch=%s\nagent=%s\n", host, runtime.GOOS, runtime.GOARCH, agentVersion), nil
+	case "working_directory":
+		value, err := os.Getwd()
+		return value + "\n", err
+	case "whoami":
+		value, err := user.Current()
+		if err != nil {
+			return "", err
+		}
+		return value.Username + "\n", nil
+	default:
+		return "", fmt.Errorf("command %q is not allowed", command)
+	}
 }
 
 // The server records the hello as a heartbeat, so it may send an acknowledgement
@@ -211,6 +298,7 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	readFailure := make(chan error, 1)
+	tasks := newTaskManager()
 	go func() {
 		for {
 			var message incoming
@@ -221,6 +309,12 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 			if message.Type == "node.error" {
 				readFailure <- errors.New(message.Error)
 				return
+			}
+			if message.Type == "node.command" {
+				go tasks.run(ctx, connection, message)
+			}
+			if message.Type == "node.command_cancel" {
+				tasks.cancel(message.TaskID)
 			}
 		}
 	}()

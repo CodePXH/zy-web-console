@@ -30,6 +30,7 @@ remote-command, file, process, or MCP execution capability. See
 [Node Control P0](docs/NODE-CONTROL-P0.md).
 
 P1.1 diagnostics are documented in [NODE-CONTROL-P1.1](docs/NODE-CONTROL-P1.1.md).
+P1.2 diagnostic commands are documented in [NODE-CONTROL-P1.2](docs/NODE-CONTROL-P1.2.md).
 
 ## Install the existing Web Console plugin
 

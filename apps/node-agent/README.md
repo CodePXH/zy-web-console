@@ -1,8 +1,8 @@
 # Zylos Node Agent — P1.1
 
-P1.1 implements enrollment, authenticated WebSocket heartbeats, capability
-reporting, and connection diagnostics. It does not execute commands, access
-files, or expose MCP tools.
+P1.2 implements enrollment, authenticated WebSocket heartbeats, capability
+reporting, connection diagnostics, and three read-only diagnostic commands. It
+rejects arbitrary shell input and does not access files or expose MCP tools.
 
 Release changes and upgrade guidance are tracked in
 [CHANGELOG.md](CHANGELOG.md).

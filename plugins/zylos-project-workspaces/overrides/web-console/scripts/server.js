@@ -290,6 +290,8 @@ try {
 // Track connected WebSocket clients
 const clients = new Set();
 const nodeClients = new Map();
+const nodeTasks = new Map();
+const NODE_COMMANDS = new Set(['system_info', 'working_directory', 'whoami']);
 
 function revokeUserClients(userId) {
   for (const client of clients) {
@@ -799,6 +801,16 @@ nodeWss.on('connection', (ws) => {
       return;
     }
     if (message?.type === 'node.heartbeat') return acceptHeartbeat(message.data || {});
+    if (message?.type === 'node.command_result') {
+      const task = nodeTasks.get(String(message.taskId || ''));
+      if (!task || task.node_id !== nodeId) return reject('Unknown command task');
+      task.status = message.status === 'completed' ? 'completed' : 'failed';
+      task.output = String(message.output || '').slice(0, 32 * 1024);
+      task.error = message.error ? String(message.error).slice(0, 300) : null;
+      task.finished_at = Date.now();
+      nodeControl.audit({ nodeId, eventType: 'node_command_result', details: { task_id: task.id, status: task.status, output_bytes: Buffer.byteLength(task.output), error: task.error } });
+      return;
+    }
     if (message?.type === 'node.diagnostic') {
       nodeControl.audit({ nodeId, eventType: 'node_diagnostic', details: message.data || {} });
       return ws.send(JSON.stringify({ type: 'node.diagnostic_ack', at: Date.now() }));
@@ -1084,6 +1096,39 @@ app.post('/api/admin/node-enrollment-tokens', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/nodes', requireAdmin, (_req, res) => res.json({ nodes: nodeControl.list() }));
+
+app.post('/api/admin/nodes/:id/commands', requireAdmin, (req, res) => {
+  const nodeId = req.params.id;
+  const command = String(req.body?.command || '').trim();
+  if (!NODE_COMMANDS.has(command)) return res.status(400).json({ error: 'Command is not allowed', allowed_commands: [...NODE_COMMANDS] });
+  const client = nodeClients.get(nodeId);
+  if (!client || client.readyState !== 1) return res.status(409).json({ error: 'Node is offline' });
+  const taskId = crypto.randomUUID();
+  const timeoutMs = Math.min(Math.max(Number.parseInt(req.body?.timeout_ms, 10) || 30_000, 1_000), 30_000);
+  const task = { id: taskId, node_id: nodeId, command, status: 'queued', output: '', error: null, created_at: Date.now(), finished_at: null, actor_user_id: getIdentity(req).user.id };
+  nodeTasks.set(taskId, task);
+  nodeControl.audit({ nodeId, actorUserId: task.actor_user_id, eventType: 'node_command_requested', details: { task_id: taskId, command, timeout_ms: timeoutMs } });
+  client.send(JSON.stringify({ type: 'node.command', taskId, data: { taskId, command, timeoutMs } }));
+  task.status = 'running';
+  res.status(202).json({ task });
+});
+
+app.get('/api/admin/node-tasks/:id', requireAdmin, (req, res) => {
+  const task = nodeTasks.get(req.params.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+  res.json({ task });
+});
+
+app.post('/api/admin/node-tasks/:id/cancel', requireAdmin, (req, res) => {
+  const task = nodeTasks.get(req.params.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+  if (['completed', 'failed', 'cancelled'].includes(task.status)) return res.json({ task });
+  const client = nodeClients.get(task.node_id);
+  if (client?.readyState === 1) client.send(JSON.stringify({ type: 'node.command_cancel', taskId: task.id }));
+  task.status = 'cancelled'; task.finished_at = Date.now();
+  nodeControl.audit({ nodeId: task.node_id, actorUserId: getIdentity(req).user.id, eventType: 'node_command_cancelled', details: { task_id: task.id } });
+  res.json({ task });
+});
 
 app.post('/api/admin/nodes/:id/revoke', requireAdmin, (req, res) => {
   const nodeId = req.params.id;

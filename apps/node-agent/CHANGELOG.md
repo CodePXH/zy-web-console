@@ -1,5 +1,11 @@
 # Zylos Node Agent changelog
 
+## v0.1.2-p1.2 — 2026-12-01
+
+- Adds three read-only diagnostic commands with timeout, cancellation, and
+  output limits.
+- Rejects arbitrary shell commands and arguments.
+
 ## v0.1.1-p1.1 — 2026-11-30
 
 - Adds protocol v2 capability and runtime connection-state reporting.
