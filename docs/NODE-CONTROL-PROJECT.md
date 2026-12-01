@@ -124,9 +124,9 @@ P0 只能注册和监控节点，不能执行命令、读写文件、上传产�
 
 ### 数据模型
 
-- [ ] `node_sessions`：`session_id`、`node_id`、`user_id`、`project_id`、`conversation_id`、`status`、时间戳。
-- [ ] 会话状态：`active`、`waiting_confirmation`、`running`、`offline`、`closed`。
-- [ ] 会话与任务、审计、消息建立关联。
+- [x] `node_sessions`：`session_id`、`node_id`、`user_id`、`project_id`、`conversation_id`、`status`、时间戳。
+- [x] 会话状态：`active`、`waiting_confirmation`、`running`、`offline`、`closed`。
+- [x] 会话与任务、审计、消息建立关联。
 - [ ] 节点切换必须显式离开当前会话。
 
 ### 前端工作台
@@ -136,8 +136,8 @@ P0 只能注册和监控节点，不能执行命令、读写文件、上传产�
 - [x] 独立的 Zylos 对话区。
 - [x] 任务控制台和执行输出区。
 - [x] 节点详情和沙箱文件区。
-- [ ] 会话级任务历史持久化。
-- [ ] 会话级审计时间线。
+- [x] 会话级任务历史持久化。
+- [x] 会话级审计时间线。
 - [ ] 断线、恢复和重新连接提示。
 - [ ] 任务确认卡片和风险等级展示。
 - [ ] 完整 H5 交互验收。

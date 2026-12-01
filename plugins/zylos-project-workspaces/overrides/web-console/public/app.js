@@ -1453,6 +1453,32 @@ function setupNodeControl(basePath, user) {
   button.style.display = '';
   let refreshTimer = null;
   const sessionNodeId = new URLSearchParams(window.location.search).get('node') || window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
+  let nodeSession = null;
+  const renderSessionEvents = (events) => {
+    if (!sessionLog) return;
+    sessionLog.textContent = '';
+    if (!events?.length) { const empty = document.createElement('div'); empty.className = 'node-session-empty'; empty.textContent = t('nodeSessionReady'); sessionLog.appendChild(empty); return; }
+    events.filter((event) => event.event_type === 'task_requested' || event.event_type === 'task_result').forEach((event) => {
+      const entry = document.createElement(event.event_type === 'task_result' ? 'pre' : 'div');
+      entry.className = `node-session-entry ${event.event_type === 'task_result' ? 'node-session-entry-response' : 'node-session-entry-request'}`;
+      const details = event.details || {};
+      entry.textContent = event.event_type === 'task_requested'
+        ? `${t('nodeTaskRequest')}: ${details.command || details.operation || event.task_id}`
+        : `${event.status || 'completed'}\n${details.output || details.error || (details.data ? JSON.stringify(details.data, null, 2) : t('nodeCommandNoOutput'))}`;
+      sessionLog.appendChild(entry);
+    });
+    sessionLog.scrollTop = sessionLog.scrollHeight;
+  };
+  const loadNodeSession = async (node) => {
+    if (!sessionNodeId || !sessionLog) return;
+    const created = await fetch(`${basePath}/api/admin/node-sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node_id: node.id }) });
+    const createdData = await created.json();
+    if (!created.ok) throw new Error(createdData.error || t('unavailable'));
+    nodeSession = createdData.session;
+    const history = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/events`);
+    const historyData = await history.json();
+    renderSessionEvents(historyData.events || []);
+  };
   const openSession = (node) => {
     const target = `${basePath}/nodeControl?node=${encodeURIComponent(node.id)}`;
     const link = document.createElement('a');
@@ -1478,6 +1504,10 @@ function setupNodeControl(basePath, user) {
       sessionStatus.className = `node-status node-status-${node.status}`;
       sessionStatus.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
       sessionContent.appendChild(detail);
+      loadNodeSession(node).catch((error) => {
+        sessionLog.textContent = '';
+        const message = document.createElement('div'); message.className = 'node-session-empty'; message.textContent = error.message; sessionLog.appendChild(message);
+      });
     }
     modal.classList.add('node-session-active');
     sessionHeader.hidden = false;
@@ -1576,11 +1606,12 @@ function setupNodeControl(basePath, user) {
     const entry = document.createElement('div'); entry.className = 'node-session-entry node-session-entry-request'; entry.textContent = `${t('nodeTaskRequest')}: ${command}`; sessionLog.appendChild(entry);
     const responseEntry = document.createElement('pre'); responseEntry.className = 'node-session-entry node-session-entry-response'; responseEntry.textContent = t('nodeCommandRunning'); sessionLog.appendChild(responseEntry); sessionLog.scrollTop = sessionLog.scrollHeight;
     try {
-      const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(decodeURIComponent(sessionNodeId))}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command }) });
+      const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(decodeURIComponent(sessionNodeId))}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command, session_id: nodeSession?.id }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || t('unavailable'));
       let task = data.task;
       for (let attempt = 0; attempt < 40 && task && !['completed', 'failed', 'cancelled'].includes(task.status); attempt += 1) { await new Promise((resolve) => setTimeout(resolve, 500)); task = (await (await fetch(`${basePath}/api/admin/node-tasks/${encodeURIComponent(task.id)}`)).json()).task; }
       responseEntry.textContent = task?.output || task?.error || t('nodeCommandNoOutput');
+      if (nodeSession?.id) { const history = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/events`); renderSessionEvents((await history.json()).events || []); }
     } catch (error) { responseEntry.textContent = error.message; }
     sessionLog.scrollTop = sessionLog.scrollHeight;
   });

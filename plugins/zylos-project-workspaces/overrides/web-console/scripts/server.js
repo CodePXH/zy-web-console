@@ -198,6 +198,32 @@ for (const { owner_id: ownerId } of legacyOwners) {
   wcDb.prepare('UPDATE conversations SET project_id = ? WHERE owner_id = ? AND project_id IS NULL').run(projectId, ownerId);
 }
 wcDb.exec('CREATE INDEX IF NOT EXISTS idx_conversations_project_updated ON conversations(project_id, updated_at DESC)');
+wcDb.exec(`
+  CREATE TABLE IF NOT EXISTS node_sessions (
+    id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    project_id TEXT,
+    conversation_id TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_node_sessions_user_updated ON node_sessions(user_id, updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_node_sessions_node_updated ON node_sessions(node_id, updated_at DESC);
+  CREATE TABLE IF NOT EXISTS node_session_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    node_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    task_id TEXT,
+    status TEXT,
+    details_json TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_node_session_events_session_created ON node_session_events(session_id, created_at ASC);
+`);
 
 // Preserve access on upgrade: the existing console password becomes the initial admin password.
 if (userStore.count() === 0) {
@@ -291,6 +317,28 @@ try {
 const clients = new Set();
 const nodeClients = new Map();
 const nodeTasks = new Map();
+
+function createNodeSession({ userId, nodeId, projectId = null, conversationId = null }) {
+  const node = nodeControl.list().find((item) => item.id === nodeId);
+  if (!node) throw new Error('Node not found');
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  wcDb.prepare(`INSERT INTO node_sessions (id, node_id, user_id, project_id, conversation_id, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`).run(id, nodeId, userId, projectId, conversationId, now, now);
+  recordNodeSessionEvent({ sessionId: id, nodeId, eventType: 'session_created', status: 'active' });
+  return wcDb.prepare('SELECT * FROM node_sessions WHERE id = ?').get(id);
+}
+
+function getNodeSession(userId, sessionId) {
+  return wcDb.prepare('SELECT * FROM node_sessions WHERE id = ? AND user_id = ?').get(sessionId, userId) || null;
+}
+
+function recordNodeSessionEvent({ sessionId, nodeId, eventType, taskId = null, status = null, details = null }) {
+  if (!sessionId) return;
+  wcDb.prepare(`INSERT INTO node_session_events (session_id, node_id, event_type, task_id, status, details_json, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`).run(sessionId, nodeId, eventType, taskId, status, details ? JSON.stringify(details) : null, Date.now());
+  wcDb.prepare('UPDATE node_sessions SET updated_at = ? WHERE id = ?').run(Date.now(), sessionId);
+}
 const NODE_COMMANDS = new Set(['system_info', 'working_directory', 'whoami']);
 const MCP_NODE_TOOLS = [
   { name: 'zylos_node_command', description: 'Run one allowlisted read-only diagnostic command on an enrolled node.', inputSchema: { type: 'object', required: ['node_id', 'command'], properties: { node_id: { type: 'string' }, command: { type: 'string', enum: [...NODE_COMMANDS] } } } },
@@ -815,6 +863,8 @@ nodeWss.on('connection', (ws) => {
       task.error = message.error ? String(message.error).slice(0, 300) : null;
       task.finished_at = Date.now();
       nodeControl.audit({ nodeId, eventType: 'node_command_result', details: { task_id: task.id, status: task.status, output_bytes: Buffer.byteLength(task.output), error: task.error } });
+      recordNodeSessionEvent({ sessionId: task.session_id, nodeId, eventType: 'task_result', taskId: task.id, status: task.status, details: { command: task.command, output: task.output, error: task.error } });
+      if (task.session_id) wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('active', Date.now(), task.session_id);
       return;
     }
     if (message?.type === 'node.file_result') {
@@ -825,6 +875,8 @@ nodeWss.on('connection', (ws) => {
       task.error = message.error ? String(message.error).slice(0, 300) : null;
       task.finished_at = Date.now();
       nodeControl.audit({ nodeId, eventType: 'node_file_result', details: { task_id: task.id, operation: task.operation, status: task.status, error: task.error } });
+      recordNodeSessionEvent({ sessionId: task.session_id, nodeId, eventType: 'task_result', taskId: task.id, status: task.status, details: { operation: task.operation, data: task.data, error: task.error } });
+      if (task.session_id) wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('active', Date.now(), task.session_id);
       return;
     }
     if (message?.type === 'node.diagnostic') {
@@ -1113,6 +1165,51 @@ app.post('/api/admin/node-enrollment-tokens', requireAdmin, (req, res) => {
 
 app.get('/api/admin/nodes', requireAdmin, (_req, res) => res.json({ nodes: nodeControl.list() }));
 
+app.post('/api/admin/node-sessions', requireAdmin, (req, res) => {
+  try {
+    const identity = getIdentity(req);
+    const session = createNodeSession({
+      userId: identity.user.id,
+      nodeId: String(req.body?.node_id || ''),
+      projectId: req.body?.project_id || null,
+      conversationId: req.body?.conversation_id || null
+    });
+    res.status(201).json({ session });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/admin/node-sessions', requireAdmin, (req, res) => {
+  const identity = getIdentity(req);
+  const nodeId = req.query.node_id ? String(req.query.node_id) : null;
+  const sessions = wcDb.prepare(`SELECT * FROM node_sessions WHERE user_id = ? AND (? IS NULL OR node_id = ?)
+    ORDER BY updated_at DESC LIMIT 50`).all(identity.user.id, nodeId, nodeId);
+  res.json({ sessions });
+});
+
+app.get('/api/admin/node-sessions/:id/events', requireAdmin, (req, res) => {
+  const identity = getIdentity(req);
+  const session = getNodeSession(identity.user.id, req.params.id);
+  if (!session) return res.status(404).json({ error: 'Node session not found' });
+  const events = wcDb.prepare(`SELECT id, session_id, node_id, event_type, task_id, status, details_json, created_at
+    FROM node_session_events WHERE session_id = ? ORDER BY created_at ASC, id ASC`).all(session.id)
+    .map((event) => ({ ...event, details: event.details_json ? JSON.parse(event.details_json) : null }));
+  res.json({ session, events });
+});
+
+app.patch('/api/admin/node-sessions/:id', requireAdmin, (req, res) => {
+  const identity = getIdentity(req);
+  const session = getNodeSession(identity.user.id, req.params.id);
+  if (!session) return res.status(404).json({ error: 'Node session not found' });
+  const status = String(req.body?.status || 'closed');
+  if (!['active', 'waiting_confirmation', 'running', 'offline', 'closed'].includes(status)) return res.status(400).json({ error: 'Invalid session status' });
+  const closedAt = status === 'closed' ? Date.now() : null;
+  wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ?, closed_at = ? WHERE id = ?').run(status, Date.now(), closedAt, session.id);
+  recordNodeSessionEvent({ sessionId: session.id, nodeId: session.node_id, eventType: 'session_status', status });
+  res.json({ session: wcDb.prepare('SELECT * FROM node_sessions WHERE id = ?').get(session.id) });
+});
+
 function runNodeTask({ nodeId, kind, command, operation, filePath, content, actorUserId }) {
   const client = nodeClients.get(nodeId);
   if (!client || client.readyState !== 1) return Promise.reject(new Error('Node is offline'));
@@ -1172,10 +1269,14 @@ app.post('/api/admin/nodes/:id/commands', requireAdmin, (req, res) => {
   const client = nodeClients.get(nodeId);
   if (!client || client.readyState !== 1) return res.status(409).json({ error: 'Node is offline' });
   const taskId = crypto.randomUUID();
+  const sessionId = req.body?.session_id ? String(req.body.session_id) : null;
+  if (sessionId && !getNodeSession(getIdentity(req).user.id, sessionId)) return res.status(404).json({ error: 'Node session not found' });
   const timeoutMs = Math.min(Math.max(Number.parseInt(req.body?.timeout_ms, 10) || 30_000, 1_000), 30_000);
-  const task = { id: taskId, node_id: nodeId, command, status: 'queued', output: '', error: null, created_at: Date.now(), finished_at: null, actor_user_id: getIdentity(req).user.id };
+  const task = { id: taskId, node_id: nodeId, session_id: sessionId, command, status: 'queued', output: '', error: null, created_at: Date.now(), finished_at: null, actor_user_id: getIdentity(req).user.id };
   nodeTasks.set(taskId, task);
   nodeControl.audit({ nodeId, actorUserId: task.actor_user_id, eventType: 'node_command_requested', details: { task_id: taskId, command, timeout_ms: timeoutMs } });
+  recordNodeSessionEvent({ sessionId, nodeId, eventType: 'task_requested', taskId, status: 'running', details: { command } });
+  if (sessionId) wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('running', Date.now(), sessionId);
   client.send(JSON.stringify({ type: 'node.command', taskId, data: { taskId, command, timeoutMs } }));
   task.status = 'running';
   res.status(202).json({ task });
