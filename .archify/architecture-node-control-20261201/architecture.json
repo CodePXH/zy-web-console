@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Zylos Node Control Architecture",
+    "locale": "zh-CN",
+    "subtitle": "云端统一决策，节点 Agent 在安全边界内执行",
+    "output": "architecture-node-control.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/CodePXH/zy-web-console.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "4a50644e927b37a58b4aefa9abc6061deea3602b"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "user", "type": "external", "label": "用户", "sublabel": "选择节点并在专属 Web 会话中对话", "icon": "person", "sources": [{ "path": "docs/NODE-CONTROL-PROJECT.md", "line": 10, "end_line": 20 }] },
+    { "id": "web_console", "type": "frontend", "label": "Web Console", "sublabel": "节点管理 · 节点专属会话 · 任务/审计 UI", "icon": "frontend", "sources": [{ "path": "plugins/zylos-project-workspaces/overrides/web-console/public/app.js", "line": 1434, "end_line": 1590 }, { "path": "plugins/zylos-project-workspaces/overrides/web-console/public/index.html", "line": 170, "end_line": 210 }] },
+    { "id": "control_plane", "type": "backend", "label": "Node Control 控制面", "sublabel": "HTTP API · WSS 网关 · 任务路由 · 认证", "icon": "backend", "sources": [{ "path": "plugins/zylos-project-workspaces/overrides/web-console/scripts/server.js", "line": 39, "end_line": 57 }, { "path": "plugins/zylos-project-workspaces/overrides/web-console/scripts/server.js", "line": 770, "end_line": 846 }] },
+    { "id": "cloud_brain", "type": "cloud", "label": "Zylos 云端大脑", "sublabel": "理解目标 · 计划拆解 · 权限决策 · 结果分析", "icon": "cloud", "sources": [{ "path": "docs/NODE-CONTROL-PROJECT.md", "line": 22, "end_line": 24 }, { "path": "docs/architecture.md", "line": 32, "end_line": 41 }] },
+    { "id": "task_queue", "type": "messagebus", "label": "任务通道", "sublabel": "受控任务 · 状态回传 · 取消/超时", "icon": "messagebus", "sources": [{ "path": "plugins/zylos-project-workspaces/overrides/web-console/scripts/server.js", "line": 1117, "end_line": 1210 }, { "path": "apps/node-agent/internal/agent/agent.go", "line": 245, "end_line": 280 }] },
+    { "id": "sqlite_audit", "type": "database", "label": "SQLite 状态与审计", "sublabel": "节点、任务、连接和操作元数据", "icon": "database", "sources": [{ "path": "plugins/zylos-project-workspaces/overrides/web-console/scripts/server.js", "line": 158, "end_line": 163 }, { "path": "plugins/zylos-project-workspaces/overrides/web-console/scripts/db.js", "line": 1, "end_line": 30 }] },
+    { "id": "node_agent", "type": "backend", "label": "Node Agent", "sublabel": "Go · macOS / Linux / Windows · 主动 WSS", "icon": "backend", "sources": [{ "path": "apps/node-agent/internal/agent/agent.go", "line": 129, "end_line": 209 }, { "path": "docs/NODE-CONTROL-PROJECT.md", "line": 33, "end_line": 46 }] },
+    { "id": "sandbox", "type": "database", "label": "节点 workspace 沙箱", "sublabel": "list/read/write · 路径和大小限制", "icon": "database", "sources": [{ "path": "apps/node-agent/internal/agent/agent.go", "line": 54, "end_line": 83 }, { "path": "docs/NODE-CONTROL-P1.3.md", "line": 1, "end_line": 22 }] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Zylos 云端 / 控制面", "wraps": ["web_console", "control_plane", "cloud_brain", "task_queue", "sqlite_audit"] },
+    { "kind": "security-group", "label": "节点主动连接边界", "wraps": ["node_agent", "sandbox"] }
+  ],
+  "connections": [
+    { "id": "user-console", "from": "user", "to": "web_console", "label": "选择节点 / 对话", "variant": "emphasis" },
+    { "id": "console-control", "from": "web_console", "to": "control_plane", "label": "HTTPS + 管理员会话", "variant": "security" },
+    { "id": "console-brain", "from": "web_console", "to": "cloud_brain", "label": "节点会话上下文", "variant": "emphasis" },
+    { "id": "brain-control", "from": "cloud_brain", "to": "control_plane", "label": "计划 / 权限 / 调度", "variant": "emphasis" },
+    { "id": "control-queue", "from": "control_plane", "to": "task_queue", "label": "排队 / 取消 / 超时", "variant": "dashed" },
+    { "id": "queue-agent", "from": "task_queue", "to": "node_agent", "label": "WSS 受控任务", "variant": "security" },
+    { "id": "agent-queue", "from": "node_agent", "to": "task_queue", "label": "状态 / 日志 / 结果", "variant": "emphasis" },
+    { "id": "agent-sandbox", "from": "node_agent", "to": "sandbox", "label": "沙箱内文件操作", "variant": "security" },
+    { "id": "control-audit", "from": "control_plane", "to": "sqlite_audit", "label": "节点 / 任务 / 审计写入", "variant": "dashed" },
+    { "id": "audit-console", "from": "sqlite_audit", "to": "web_console", "label": "状态和审计查询", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "决策归属", "items": ["最终思考、计划、权限和审批在 Zylos 云端完成", "Node Agent 不自行扩大权限或改变任务范围"] },
+    { "dot": "emerald", "title": "连接与并发", "items": ["节点主动建立 WSS，不开放入站端口", "每个节点拥有独立连接、任务和会话上下文"] },
+    { "dot": "rose", "title": "安全边界", "items": ["命令使用白名单，文件限制在 workspace 沙箱", "所有请求、结果、取消和撤销进入审计链路"] }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "ad748c78-cdf0-4070-84e9-23be42d1298d",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/architecture.json",
+  "output": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/architecture-node-control.html",
+  "specification": {
+    "sha256": "f0ad442f1b6c397bc0fb3aa6ca86eca564d82396887c01a31327faa664df055d",
+    "bytes": 5530
+  },
+  "artifact": {
+    "sha256": "ec9d031d4f1df97b5532216a2fa0a0218ae13740d1de8046b0302c43e720a70a",
+    "bytes": 958539
+  }
+}

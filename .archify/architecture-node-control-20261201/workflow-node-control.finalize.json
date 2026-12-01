@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "skipped",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-12-01T09:53:24.658Z",
+  "specification": {
+    "path": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow.json",
+    "sha256": "819268f8fd4f7193f20c9636d8e46ce2fa041c58dcb6aa01a9ce655b6d5cc02c",
+    "bytes": 6059
+  },
+  "artifact": {
+    "path": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+    "sha256": "3bf659ddf31d674ee85ff2bfa89cd65b0cbb182089b516a5248e64f6949ac160",
+    "bytes": 956462
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/home/zylos-cm/.nvm/versions/node/v22.22.3/bin/node",
+        "/home/zylos-cm/.codex/skills/archify/bin/archify.mjs",
+        "deliver",
+        "workflow",
+        "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow.json",
+        "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/tmp/zy-web-console-remote.kAlHsY",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "819268f8fd4f7193f20c9636d8e46ce2fa041c58dcb6aa01a9ce655b6d5cc02c",
+          "bytes": 6059
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 2257,
+      "command": [
+        "/home/zylos-cm/.nvm/versions/node/v22.22.3/bin/node",
+        "/home/zylos-cm/.codex/skills/archify/bin/archify.mjs",
+        "deliver",
+        "workflow",
+        "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow.json",
+        "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/tmp/zy-web-console-remote.kAlHsY",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "be6062f2-9ed2-43d6-a733-aba42f5e1964",
+        "ok": true,
+        "command": "deliver",
+        "type": "workflow",
+        "input": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow.json",
+        "output": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+        "specification": {
+          "sha256": "819268f8fd4f7193f20c9636d8e46ce2fa041c58dcb6aa01a9ce655b6d5cc02c",
+          "bytes": 6059
+        },
+        "artifact": {
+          "sha256": "3bf659ddf31d674ee85ff2bfa89cd65b0cbb182089b516a5248e64f6949ac160",
+          "bytes": 956462
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "https://github.com/CodePXH/zy-web-console",
+          "revision": "4a50644e927b37a58b4aefa9abc6061deea3602b",
+          "references": 5
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 512,
+      "command": [
+        "/home/zylos-cm/.nvm/versions/node/v22.22.3/bin/node",
+        "/home/zylos-cm/.codex/skills/archify/bin/archify.mjs",
+        "check",
+        "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+        "artifact": {
+          "sha256": "3bf659ddf31d674ee85ff2bfa89cd65b0cbb182089b516a5248e64f6949ac160",
+          "bytes": 956462
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 12,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 6.017199017199017,
+            "maxBends": 0,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 8,
+            "minInteriorSegmentPx": null,
+            "shortSegmentCount": 5,
+            "shortEndpointSegmentCount": 5,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": false,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "legacy-930",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "limit": "legacy",
+            "requestedTargetPx": null,
+            "requestedTargetMet": null,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "node",
+              "id": "execute"
+            },
+            "minimumSourceTextPx": 7.9,
+            "minimumProjectedTextPx": 6.017199017199017,
+            "semanticTextCount": 36
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "be6062f2-9ed2-43d6-a733-aba42f5e1964"
+      }
+    },
+    "browser-check": {
+      "status": "skipped",
+      "exitCode": 2,
+      "durationMs": 73,
+      "command": [
+        "/home/zylos-cm/.nvm/versions/node/v22.22.3/bin/node",
+        "/home/zylos-cm/.codex/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "skipped",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "be6062f2-9ed2-43d6-a733-aba42f5e1964",
+        "artifact": {
+          "path": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+          "sha256": "3bf659ddf31d674ee85ff2bfa89cd65b0cbb182089b516a5248e64f6949ac160",
+          "bytes": 956462
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "unavailable",
+          "executable": null
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/chrome-unavailable",
+            "severity": "warning",
+            "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+            "subject": {
+              "artifact": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html"
+            },
+            "evidence": {
+              "executable": null
+            },
+            "supportedFixes": [
+              "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "skipped",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "skipped",
+          "viewports": []
+        },
+        "readability": {
+          "status": "skipped",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "skipped",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "workflow-node-control.browser-check.json",
+          "files": []
+        },
+        "error": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path."
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/chrome-unavailable",
+      "severity": "warning",
+      "message": "No supported browser found. Install Chrome/Chromium (or Microsoft Edge), or set ARCHIFY_CHROME to its executable path.",
+      "subject": {
+        "artifact": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html"
+      },
+      "evidence": {
+        "executable": null
+      },
+      "supportedFixes": [
+        "set ARCHIFY_CHROME to a Chrome/Chromium executable (or Microsoft Edge) and rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.finalize.json",
+    "summaryReceipt": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.finalize-summary.json",
+    "browserCheckReceipt": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-12-01T09:53:27.739Z",
+  "durationMs": 3081,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.3",
+    "availableVersion": "3.3.3",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-01T09:46:34.352Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

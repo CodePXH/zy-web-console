@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "be6062f2-9ed2-43d6-a733-aba42f5e1964",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow.json",
+  "output": "/tmp/zy-web-console-remote.kAlHsY/.archify/architecture-node-control-20261201/workflow-node-control.html",
+  "specification": {
+    "sha256": "819268f8fd4f7193f20c9636d8e46ce2fa041c58dcb6aa01a9ce655b6d5cc02c",
+    "bytes": 6059
+  },
+  "artifact": {
+    "sha256": "3bf659ddf31d674ee85ff2bfa89cd65b0cbb182089b516a5248e64f6949ac160",
+    "bytes": 956462
+  }
+}

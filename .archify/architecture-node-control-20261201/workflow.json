@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Node 专属 Web 会话功能流程",
+    "locale": "zh-CN",
+    "subtitle": "用户选择节点后，与 Zylos 协作完成受控任务",
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "output": "workflow-node-control.html",
+    "repository": {
+      "url": "https://github.com/CodePXH/zy-web-console.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "4a50644e927b37a58b4aefa9abc6061deea3602b"
+    }
+  },
+  "lanes": [
+    { "id": "user", "label": "用户 / Web 会话" },
+    { "id": "brain", "label": "Zylos 云端大脑" },
+    { "id": "policy", "label": "权限与确认", "variant": "exception" },
+    { "id": "node", "label": "目标 Node Agent" }
+  ],
+  "phases": [
+    { "id": "select", "label": "选择节点", "fromCol": 0, "toCol": 1 },
+    { "id": "plan", "label": "理解与规划", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "execute", "label": "受控执行", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "groups": [
+    { "id": "session", "label": "Node 专属会话", "lane": "user", "fromCol": 0, "toCol": 5, "variant": "emphasis" },
+    { "id": "decision", "label": "云端决策循环", "lane": "brain", "fromCol": 2, "toCol": 5, "variant": "emphasis" },
+    { "id": "safety", "label": "安全闸门", "lane": "policy", "fromCol": 2, "toCol": 4, "variant": "security" }
+  ],
+  "mainPath": ["select_node", "open_session", "user_goal", "plan", "approval", "dispatch", "execute", "result", "continue", "session_done"],
+  "nodes": [
+    { "id": "select_node", "lane": "user", "col": 0, "type": "frontend", "label": "选择目标节点", "sublabel": "node_id", "icon": "person", "width": 108, "sources": [{ "path": "plugins/zylos-project-workspaces/overrides/web-console/public/app.js", "line": 1530, "end_line": 1540 }] },
+    { "id": "open_session", "lane": "user", "col": 1, "type": "frontend", "label": "打开专属会话", "sublabel": "会话隔离", "width": 108 },
+    { "id": "user_goal", "lane": "user", "col": 2, "type": "external", "label": "提出目标", "sublabel": "节点内对话", "width": 108 },
+    { "id": "plan", "lane": "brain", "col": 3, "type": "cloud", "label": "理解并生成计划", "sublabel": "节点上下文", "tag": "云端决策", "width": 108, "sources": [{ "path": "docs/NODE-CONTROL-PROJECT.md", "line": 22, "end_line": 24 }] },
+    { "id": "approval", "lane": "policy", "col": 3, "type": "security", "label": "风险与权限判断", "sublabel": "自动 / 确认", "tag": "approval gate", "width": 108, "sources": [{ "path": "docs/NODE-CONTROL-PROJECT.md", "line": 24, "end_line": 27 }] },
+    { "id": "blocked", "lane": "policy", "col": 4, "type": "security", "label": "等待确认或拒绝", "sublabel": "会话内展示原因", "width": 108 },
+    { "id": "dispatch", "lane": "brain", "col": 4, "type": "messagebus", "label": "下发受控任务", "sublabel": "WSS · 幂等", "width": 108 },
+    { "id": "execute", "lane": "node", "col": 4, "type": "backend", "label": "Agent 执行", "sublabel": "白名单命令 / 沙箱文件", "width": 108, "sources": [{ "path": "apps/node-agent/internal/agent/agent.go", "line": 245, "end_line": 280 }, { "path": "docs/NODE-CONTROL-P1.3.md", "line": 1, "end_line": 22 }] },
+    { "id": "result", "lane": "node", "col": 5, "type": "messagebus", "label": "回传结果", "sublabel": "状态与输出", "width": 108 },
+    { "id": "continue", "lane": "brain", "col": 5, "type": "cloud", "label": "云端继续思考", "sublabel": "总结 / 下一步", "width": 108 },
+    { "id": "session_done", "lane": "user", "col": 5, "type": "frontend", "label": "会话展示完整过程", "sublabel": "任务与审计", "width": 108 },
+    { "id": "audit", "lane": "policy", "col": 5, "type": "database", "label": "记录审计", "sublabel": "请求与结果", "width": 108 }
+  ],
+  "edges": [
+    { "id": "select-open", "from": "select_node", "to": "open_session", "label": "node_id", "variant": "emphasis" },
+    { "id": "open-goal", "from": "open_session", "to": "user_goal", "variant": "default" },
+    { "id": "goal-plan", "from": "user_goal", "to": "plan", "label": "目标 + 会话上下文", "variant": "emphasis" },
+    { "id": "plan-approval", "from": "plan", "to": "approval", "label": "结构化任务 + 风险", "variant": "security" },
+    { "id": "approval-dispatch", "from": "approval", "to": "dispatch", "label": "已授权", "variant": "emphasis" },
+    { "id": "approval-block", "from": "approval", "to": "blocked", "label": "需要确认", "variant": "security", "role": "branch" },
+    { "id": "blocked-plan", "from": "blocked", "to": "plan", "label": "确认后继续", "variant": "dashed", "role": "return" },
+    { "id": "dispatch-execute", "from": "dispatch", "to": "execute", "label": "WSS task", "variant": "security" },
+    { "id": "execute-result", "from": "execute", "to": "result", "label": "状态 / 输出", "variant": "emphasis" },
+    { "id": "result-continue", "from": "result", "to": "continue", "label": "结果回传", "variant": "emphasis" },
+    { "id": "continue-session", "from": "continue", "to": "session_done", "label": "总结 / 下一步", "variant": "emphasis", "role": "return" },
+    { "id": "execute-audit", "from": "execute", "to": "audit", "label": "审计事件", "variant": "dashed", "role": "async" },
+    { "id": "blocked-audit", "from": "blocked", "to": "audit", "label": "确认记录", "variant": "dashed", "role": "async" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "会话边界", "items": ["一个会话只绑定一个 node_id", "切换节点必须显式离开当前会话"] },
+    { "dot": "rose", "title": "安全闸门", "items": ["高风险任务先确认", "Agent 不执行任意 shell 或沙箱外文件操作"] },
+    { "dot": "emerald", "title": "结果循环", "items": ["云端根据节点结果决定总结、下一步或追问", "任务状态、日志和审计在当前会话持续展示"] }
+  ]
+}
