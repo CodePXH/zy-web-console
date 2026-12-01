@@ -176,8 +176,9 @@
   </div>
 
   <div class="modal-backdrop" id="nodes-modal" hidden>
-    <div class="modal nodes-modal" role="dialog" aria-modal="true" aria-labelledby="nodes-modal-title">
-      <div class="modal-header"><div><h2 id="nodes-modal-title" data-i18n="nodeControl">Node Control</h2><p class="dashboard-subtitle">P0 · enrollment and health only</p></div><button id="close-nodes-modal" class="modal-close" aria-label="Close">×</button></div>
+    <div class="modal nodes-modal node-workbench-modal" role="dialog" aria-modal="true" aria-labelledby="nodes-modal-title">
+      <div class="modal-header"><div><h2 id="nodes-modal-title" data-i18n="nodeControl">Node Control</h2><p class="dashboard-subtitle" data-i18n="nodeControlSubtitle">Manage nodes and open a dedicated control session</p></div><button id="close-nodes-modal" class="modal-close" aria-label="Close">×</button></div>
+      <div id="node-session-header" class="node-session-header" hidden></div>
       <div id="node-detail" class="node-detail" hidden></div>
       <form id="node-enrollment-form" class="node-enrollment-form">
         <input id="node-enrollment-label" maxlength="80" data-i18n-placeholder="nodeName" placeholder="Node label (optional)">

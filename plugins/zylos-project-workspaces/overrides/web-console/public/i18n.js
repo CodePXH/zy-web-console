@@ -6,7 +6,7 @@
  */
 const UI_MESSAGES = {
   en: {
-    nodeLastError: 'Last error',
+    nodeLastError: 'Last error', nodeControlSubtitle: 'Manage nodes and open a dedicated control session', nodeSessionNotFound: 'This node is unavailable or was not found.',
     nodeRunCommand: 'Run diagnostic', nodeCommandSystemInfo: 'System info', nodeCommandWorkingDirectory: 'Working directory', nodeCommandWhoami: 'Current user', nodeCommandRunning: 'Running…', nodeCommandNoOutput: 'No output',
     nodeFilePath: 'Sandbox-relative path', nodeFileContent: 'Text content for write', nodeFileList: 'List', nodeFileRead: 'Read', nodeFileWrite: 'Write', nodeFileRunning: 'File operation running…', nodeFileNoOutput: 'No file result',
     loginHint: 'Sign in to your private workspace', username: 'Username', password: 'Password', remember: 'Remember me', login: 'Login',
@@ -22,7 +22,7 @@ const UI_MESSAGES = {
     nativeUsage: 'Native usage', estimatedTokens: 'Estimated tokens', nativeTokens: 'Native tokens', requests: 'Requests', activeUsers: 'Active users', workspaces: 'Workspaces', lastDays: 'last {days} days', input: 'Input', cache: 'Cache', output: 'Output', reasoning: 'Reasoning', noRoutedActivity: 'No routed conversation activity in this period.', noActiveAccounts: 'No active accounts.', auditEvents: 'Audit events', dashboardUnavailable: 'Dashboard unavailable', monitoringOverview: 'Monitoring overview', userTokenRanking: 'User token ranking', tokenTrend: 'Token trend', allTime: 'all time'
   },
   zh: {
-    nodeLastError: '最近错误',
+    nodeLastError: '最近错误', nodeControlSubtitle: '管理节点并打开独立控制会话', nodeSessionNotFound: '节点不可用或不存在。',
     nodeRunCommand: '运行诊断', nodeCommandSystemInfo: '系统信息', nodeCommandWorkingDirectory: '工作目录', nodeCommandWhoami: '当前用户', nodeCommandRunning: '执行中…', nodeCommandNoOutput: '无输出',
     nodeFilePath: '沙箱相对路径', nodeFileContent: '写入文本内容', nodeFileList: '列表', nodeFileRead: '读取', nodeFileWrite: '写入', nodeFileRunning: '文件操作执行中…', nodeFileNoOutput: '无文件结果',
     loginHint: '登录你的专属工作区', username: '用户名', password: '密码', remember: '记住登录状态', login: '登录',

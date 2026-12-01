@@ -1440,15 +1440,30 @@ function setupNodeControl(basePath, user) {
   const result = document.getElementById('node-enrollment-result');
   const list = document.getElementById('nodes-list');
   const detail = document.getElementById('node-detail');
-  if (!button || !modal || !close || !form || !result || !list || !detail) return;
+  const sessionHeader = document.getElementById('node-session-header');
+  if (!button || !modal || !close || !form || !result || !list || !detail || !sessionHeader) return;
   button.style.display = '';
   let refreshTimer = null;
+  const sessionNodeId = window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
+  const openSession = (node) => { window.location.assign(`${basePath}/nodeControl/session/${encodeURIComponent(node.id)}`); };
   const showList = () => {
+    if (sessionNodeId) { window.location.assign(`${basePath}/nodeControl`); return; }
+    modal.classList.remove('node-session-active');
+    sessionHeader.hidden = true;
     detail.hidden = true;
     form.hidden = false;
     list.hidden = false;
   };
   const renderDetail = (node) => {
+    modal.classList.add('node-session-active');
+    sessionHeader.hidden = false;
+    sessionHeader.textContent = '';
+    const sessionBack = document.createElement('button'); sessionBack.type = 'button'; sessionBack.className = 'node-back'; sessionBack.textContent = `← ${t('nodeBack')}`; sessionBack.addEventListener('click', () => { window.location.assign(`${basePath}/nodeControl`); });
+    const sessionTitle = document.createElement('div'); sessionTitle.className = 'node-session-title';
+    const sessionName = document.createElement('strong'); sessionName.textContent = node.name;
+    const sessionMeta = document.createElement('span'); sessionMeta.textContent = `${node.platform} · ${node.agent_version}`;
+    const sessionBadge = document.createElement('span'); sessionBadge.className = `node-status node-status-${node.status}`; sessionBadge.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
+    sessionTitle.append(sessionName, sessionMeta, sessionBadge); sessionHeader.append(sessionBack, sessionTitle);
     form.hidden = true;
     list.hidden = true;
     detail.hidden = false;
@@ -1501,7 +1516,7 @@ function setupNodeControl(basePath, user) {
       const status = document.createElement('td'); const badge = document.createElement('span'); badge.className = `node-status node-status-${node.status}`; badge.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`); status.appendChild(badge);
       const seen = document.createElement('td'); seen.textContent = formatUsageTime(node.last_seen_at);
       const actions = document.createElement('td');
-      const open = document.createElement('button'); open.className = 'node-open'; open.textContent = t('nodeOpen'); open.addEventListener('click', () => renderDetail(node)); actions.appendChild(open);
+      const open = document.createElement('button'); open.className = 'node-open'; open.textContent = t('nodeOpen'); open.addEventListener('click', () => openSession(node)); actions.appendChild(open);
       if (node.status !== 'revoked') {
         const revoke = document.createElement('button'); revoke.className = 'node-revoke'; revoke.textContent = t('revokeNode');
         revoke.addEventListener('click', async () => {
@@ -1521,18 +1536,20 @@ function setupNodeControl(basePath, user) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not load nodes');
     render(data.nodes);
+    return data.nodes;
   };
   const closeModal = () => {
+    if (sessionNodeId) { window.location.assign(`${basePath}/nodeControl`); return; }
     modal.hidden = true;
     showList();
     if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
   button.addEventListener('click', async () => {
     result.hidden = true; result.textContent = ''; modal.hidden = false;
-    try { await loadNodes(); } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); }
+    try { const nodes = await loadNodes(); if (sessionNodeId) { const node = nodes.find((item) => item.id === decodeURIComponent(sessionNodeId)); if (node) renderDetail(node); else { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = t('nodeSessionNotFound'); list.appendChild(message); } } } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); }
     if (!refreshTimer) refreshTimer = setInterval(() => { if (!modal.hidden) loadNodes().catch(() => {}); }, 15_000);
   });
-  if (window.location.pathname.replace(/\/$/, '').endsWith('/nodeControl')) setTimeout(() => button.click(), 0);
+  if (window.location.pathname.replace(/\/$/, '').endsWith('/nodeControl') || sessionNodeId) setTimeout(() => button.click(), 0);
   close.addEventListener('click', closeModal);
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); result.hidden = true; result.textContent = '';

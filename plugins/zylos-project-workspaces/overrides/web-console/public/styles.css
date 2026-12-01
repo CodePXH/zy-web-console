@@ -830,6 +830,15 @@ header h1 {
 /* Node Control P0: registration codes are one-time values, and the table is
    intentionally independent from the larger audit/dashboard scroll regions. */
 .nodes-modal { width: min(920px, calc(100vw - 2rem)); }
+.node-workbench-modal.node-session-active { width: min(1240px, calc(100vw - 2rem)); height: min(900px, calc(100dvh - 2rem)); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; }
+.node-session-header { display: flex; align-items: center; gap: .75rem; margin: -.25rem 0 1rem; padding: .7rem .8rem; border: 1px solid var(--border-color); border-radius: .7rem; background: linear-gradient(110deg, rgba(77, 217, 208, .1), rgba(50, 181, 241, .08)); }
+.node-session-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem .75rem; min-width: 0; }
+.node-session-title strong { color: var(--text-primary); font-size: 1rem; }
+.node-session-title span:not(.node-status) { color: var(--text-secondary); font-size: .78rem; }
+.node-session-header + .node-detail { flex: 1; min-height: 0; overflow: auto; padding-right: .25rem; }
+.node-session-active .node-detail-heading { display: none; }
+.node-session-active .node-detail-grid { margin-top: 0; }
+.node-session-active .node-command-panel { padding: .85rem; border: 1px solid var(--border-color); border-radius: .7rem; background: rgba(255, 255, 255, .02); }
 .node-enrollment-form { display: grid; grid-template-columns: minmax(0, 1fr) 9rem auto; gap: .65rem; margin-bottom: .8rem; }
 .node-enrollment-form input { min-width: 0; padding: .65rem .75rem; color: var(--text-primary); border: 1px solid var(--border-color); border-radius: .55rem; background: var(--bg-tertiary); }
 .node-enrollment-form button, .node-revoke { border: 0; border-radius: .55rem; padding: .65rem .8rem; color: #0f1923; background: var(--accent); font-weight: 650; cursor: pointer; }
