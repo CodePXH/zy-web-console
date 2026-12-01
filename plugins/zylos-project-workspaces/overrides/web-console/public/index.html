@@ -198,7 +198,10 @@
     </div>
     <div class="node-session-page-grid">
       <section class="node-session-conversation" aria-labelledby="node-session-task-title">
-        <div class="node-session-section-heading"><h2 id="node-session-task-title" data-i18n="nodeTaskConsole">Task console</h2><span data-i18n="nodeTaskConsoleHint">Run controlled tasks on this node</span></div>
+        <div class="node-session-section-heading"><h2 id="node-session-task-title" data-i18n="nodeConversationTitle">Zylos conversation</h2><span data-i18n="nodeConversationHint">Conversation is bound to this node</span></div>
+        <div id="node-session-chat-log" class="node-session-chat-log"><div class="node-session-empty" data-i18n="nodeSessionReady">Session ready. Describe your goal to begin.</div></div>
+        <form id="node-session-chat-form" class="node-session-chat-form"><textarea id="node-session-chat-input" rows="2" data-i18n-placeholder="nodeConversationPlaceholder" placeholder="Describe what you want this node to do..."></textarea><button type="submit" class="node-session-run" data-i18n="nodeSendMessage">Send</button></form>
+        <div class="node-session-section-heading node-task-heading"><h2 data-i18n="nodeTaskConsole">Task console</h2><span data-i18n="nodeTaskConsoleHint">Run controlled tasks on this node</span></div>
         <div id="node-session-conversation-log" class="node-session-conversation-log"><div class="node-session-empty" data-i18n="nodeSessionReady">Session ready. Choose a controlled task to begin.</div></div>
         <form id="node-session-task-form" class="node-session-task-form">
           <select id="node-session-command" aria-label="Task"><option value="system_info" data-i18n="nodeCommandSystemInfo">System info</option><option value="working_directory" data-i18n="nodeCommandWorkingDirectory">Working directory</option><option value="whoami" data-i18n="nodeCommandWhoami">Current user</option></select>

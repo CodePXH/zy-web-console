@@ -321,6 +321,12 @@ const nodeTasks = new Map();
 function createNodeSession({ userId, nodeId, projectId = null, conversationId = null }) {
   const node = nodeControl.list().find((item) => item.id === nodeId);
   if (!node) throw new Error('Node not found');
+  if (!projectId || !conversationId) {
+    const project = createProject(userId, `Node · ${node.name}`);
+    const conversation = createConversation(userId, project.id, `Node · ${node.name}`);
+    projectId = project.id;
+    conversationId = conversation.id;
+  }
   const id = crypto.randomUUID();
   const now = Date.now();
   wcDb.prepare(`INSERT INTO node_sessions (id, node_id, user_id, project_id, conversation_id, status, created_at, updated_at)

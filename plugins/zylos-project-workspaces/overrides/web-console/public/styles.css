@@ -851,6 +851,15 @@ header h1 {
 .node-session-section-heading h2 { margin: 0; color: var(--text-primary); font-size: .95rem; }
 .node-session-section-heading span { color: var(--text-secondary); font-size: .75rem; }
 .node-session-conversation-log { flex: 1; min-height: 0; padding: 1rem; overflow: auto; background: rgba(4, 10, 16, .25); }
+.node-session-chat-log { flex: 1; min-height: 180px; padding: 1rem; overflow: auto; background: rgba(4, 10, 16, .25); }
+.node-session-chat-form { display: flex; gap: .65rem; padding: .85rem; border-top: 1px solid var(--border-color); }
+.node-session-chat-form textarea { flex: 1; min-width: 0; resize: vertical; min-height: 2.5rem; padding: .65rem .7rem; color: var(--text-primary); border: 1px solid var(--border-color); border-radius: .55rem; background: var(--bg-tertiary); }
+.node-chat-message { margin: 0 0 .75rem; padding: .7rem .85rem; border-radius: .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.node-chat-message small { display: block; margin-bottom: .25rem; opacity: .7; font-size: .7rem; }
+.node-chat-user { margin-left: 15%; color: #071923; background: var(--accent); }
+.node-chat-assistant { margin-right: 8%; border: 1px solid var(--border-color); color: var(--text-primary); background: rgba(0, 0, 0, .22); }
+.node-chat-error { border: 1px solid #e56b6f; color: #ffd7d8; background: rgba(180, 40, 50, .2); }
+.node-task-heading { border-top: 1px solid var(--border-color); }
 .node-session-empty { padding: 1.5rem; color: var(--text-secondary); text-align: center; }
 .node-session-entry { margin: 0 0 .75rem; padding: .75rem .85rem; border-radius: .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .node-session-entry-request { margin-left: 15%; color: #071923; background: var(--accent); }

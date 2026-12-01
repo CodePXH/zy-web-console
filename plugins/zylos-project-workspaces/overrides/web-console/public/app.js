@@ -1443,6 +1443,9 @@ function setupNodeControl(basePath, user) {
   const sessionHeader = document.getElementById('node-session-header');
   const sessionPage = document.getElementById('node-session-page');
   const sessionContent = document.getElementById('node-session-content');
+  const sessionChatLog = document.getElementById('node-session-chat-log');
+  const sessionChatForm = document.getElementById('node-session-chat-form');
+  const sessionChatInput = document.getElementById('node-session-chat-input');
   const sessionLog = document.getElementById('node-session-conversation-log');
   const sessionTaskForm = document.getElementById('node-session-task-form');
   const sessionCommand = document.getElementById('node-session-command');
@@ -1454,6 +1457,27 @@ function setupNodeControl(basePath, user) {
   let refreshTimer = null;
   const sessionNodeId = new URLSearchParams(window.location.search).get('node') || window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
   let nodeSession = null;
+  let chatTimer = null;
+  let chatLastId = 0;
+  const renderNodeChat = (messages) => {
+    if (!sessionChatLog) return;
+    sessionChatLog.textContent = '';
+    if (!messages?.length) { const empty = document.createElement('div'); empty.className = 'node-session-empty'; empty.textContent = t('nodeSessionReady'); sessionChatLog.appendChild(empty); return; }
+    messages.forEach((message) => {
+      const item = document.createElement('div'); item.className = `node-chat-message node-chat-${message.direction === 'in' ? 'user' : 'assistant'}`;
+      const role = document.createElement('small'); role.textContent = message.direction === 'in' ? 'You' : 'Zylos';
+      const body = document.createElement('div'); body.textContent = message.content || '';
+      item.append(role, body); sessionChatLog.appendChild(item);
+      chatLastId = Math.max(chatLastId, Number(message.id) || 0);
+    });
+    sessionChatLog.scrollTop = sessionChatLog.scrollHeight;
+  };
+  const loadNodeChat = async () => {
+    if (!nodeSession?.project_id || !nodeSession?.conversation_id) return;
+    const response = await fetch(`${basePath}/api/conversations?project_id=${encodeURIComponent(nodeSession.project_id)}&conversation_id=${encodeURIComponent(nodeSession.conversation_id)}&limit=100`);
+    if (!response.ok) return;
+    renderNodeChat(await response.json());
+  };
   const renderSessionEvents = (events) => {
     if (!sessionLog) return;
     sessionLog.textContent = '';
@@ -1478,6 +1502,9 @@ function setupNodeControl(basePath, user) {
     const history = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/events`);
     const historyData = await history.json();
     renderSessionEvents(historyData.events || []);
+    await loadNodeChat();
+    if (chatTimer) clearInterval(chatTimer);
+    chatTimer = setInterval(() => loadNodeChat().catch(() => {}), 2500);
   };
   const openSession = (node) => {
     const target = `${basePath}/nodeControl?node=${encodeURIComponent(node.id)}`;
@@ -1599,6 +1626,21 @@ function setupNodeControl(basePath, user) {
     if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
   document.getElementById('node-session-page-back')?.addEventListener('click', () => { window.location.assign(`${basePath}/nodeControl`); });
+  sessionChatForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const message = sessionChatInput?.value.trim();
+    if (!message || !nodeSession?.project_id || !nodeSession?.conversation_id) return;
+    sessionChatInput.disabled = true;
+    try {
+      const response = await fetch(`${basePath}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, projectId: nodeSession.project_id, conversationId: nodeSession.conversation_id }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || t('unavailable'));
+      sessionChatInput.value = '';
+      await loadNodeChat();
+    } catch (error) {
+      const failure = document.createElement('div'); failure.className = 'node-chat-message node-chat-error'; failure.textContent = error.message; sessionChatLog?.appendChild(failure);
+    } finally { sessionChatInput.disabled = false; sessionChatInput.focus(); }
+  });
   sessionTaskForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!sessionNodeId || !sessionLog) return;
