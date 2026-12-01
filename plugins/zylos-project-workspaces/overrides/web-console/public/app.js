@@ -1444,9 +1444,9 @@ function setupNodeControl(basePath, user) {
   if (!button || !modal || !close || !form || !result || !list || !detail || !sessionHeader) return;
   button.style.display = '';
   let refreshTimer = null;
-  const sessionNodeId = window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
+  const sessionNodeId = new URLSearchParams(window.location.search).get('node') || window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
   const openSession = (node) => {
-    const target = `${basePath}/nodeControl/session/${encodeURIComponent(node.id)}`;
+    const target = `${basePath}/nodeControl?node=${encodeURIComponent(node.id)}`;
     const link = document.createElement('a');
     link.href = target;
     link.target = '_blank';
