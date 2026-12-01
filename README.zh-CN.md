@@ -24,6 +24,8 @@ P1.2 受控诊断命令说明见 [NODE-CONTROL-P1.2.md](docs/NODE-CONTROL-P1.2.m
 P1.3 沙箱文件操作说明见 [NODE-CONTROL-P1.3.md](docs/NODE-CONTROL-P1.3.md)。
 P1.4 MCP 接入说明见 [NODE-CONTROL-P1.4.md](docs/NODE-CONTROL-P1.4.md)。
 
+Node Control 完整项目计划与进度见 [NODE-CONTROL-PROJECT.md](docs/NODE-CONTROL-PROJECT.md)。
+
 ## 工作原理
 
 插件保存每个自定义文件的两份快照：

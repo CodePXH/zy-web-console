@@ -34,6 +34,8 @@ P1.2 diagnostic commands are documented in [NODE-CONTROL-P1.2](docs/NODE-CONTROL
 P1.3 sandboxed file operations are documented in [NODE-CONTROL-P1.3](docs/NODE-CONTROL-P1.3.md).
 P1.4 MCP integration is documented in [NODE-CONTROL-P1.4](docs/NODE-CONTROL-P1.4.md).
 
+The complete Node Control roadmap and progress tracker is [NODE-CONTROL-PROJECT.md](docs/NODE-CONTROL-PROJECT.md).
+
 ## Install the existing Web Console plugin
 
 This is an integration plugin, not a standalone Zylos distribution. Install it
