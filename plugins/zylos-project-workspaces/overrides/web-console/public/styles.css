@@ -839,6 +839,28 @@ header h1 {
 .node-session-active .node-detail-heading { display: none; }
 .node-session-active .node-detail-grid { margin-top: 0; }
 .node-session-active .node-command-panel { padding: .85rem; border: 1px solid var(--border-color); border-radius: .7rem; background: rgba(255, 255, 255, .02); }
+.node-session-page { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: 1.25rem; color: var(--text-primary); background: var(--bg-primary); overflow: hidden; }
+.node-session-page[hidden] { display: none !important; }
+.node-session-page-header { display: flex; align-items: center; gap: 1rem; flex: 0 0 auto; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color); }
+.node-session-page-header h1 { margin: 0; font-size: 1.25rem; }
+.node-session-page-header p { margin: .2rem 0 0; }
+.node-session-page-header .node-status { margin-left: auto; }
+.node-session-page-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, .85fr); gap: 1rem; flex: 1; min-height: 0; padding-top: 1rem; }
+.node-session-conversation, .node-session-inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--border-color); border-radius: .8rem; background: rgba(19, 31, 43, .76); overflow: hidden; }
+.node-session-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; border-bottom: 1px solid var(--border-color); }
+.node-session-section-heading h2 { margin: 0; color: var(--text-primary); font-size: .95rem; }
+.node-session-section-heading span { color: var(--text-secondary); font-size: .75rem; }
+.node-session-conversation-log { flex: 1; min-height: 0; padding: 1rem; overflow: auto; background: rgba(4, 10, 16, .25); }
+.node-session-empty { padding: 1.5rem; color: var(--text-secondary); text-align: center; }
+.node-session-entry { margin: 0 0 .75rem; padding: .75rem .85rem; border-radius: .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.node-session-entry-request { margin-left: 15%; color: #071923; background: var(--accent); }
+.node-session-entry-response { margin-right: 8%; border: 1px solid var(--border-color); color: var(--text-primary); background: rgba(0, 0, 0, .22); }
+.node-session-task-form { display: flex; gap: .65rem; padding: .85rem; border-top: 1px solid var(--border-color); }
+.node-session-task-form select { flex: 1; min-width: 0; padding: .65rem .7rem; color: var(--text-primary); border: 1px solid var(--border-color); border-radius: .55rem; background: var(--bg-tertiary); }
+.node-session-run { padding: .65rem .9rem; border: 0; border-radius: .55rem; color: #071923; background: var(--accent); font-weight: 700; cursor: pointer; }
+.node-session-inspector { overflow: auto; }
+.node-session-content { min-height: 0; padding: 1rem; overflow: auto; }
+.node-session-content .node-detail { padding: 0; }
 .node-enrollment-form { display: grid; grid-template-columns: minmax(0, 1fr) 9rem auto; gap: .65rem; margin-bottom: .8rem; }
 .node-enrollment-form input { min-width: 0; padding: .65rem .75rem; color: var(--text-primary); border: 1px solid var(--border-color); border-radius: .55rem; background: var(--bg-tertiary); }
 .node-enrollment-form button, .node-revoke { border: 0; border-radius: .55rem; padding: .65rem .8rem; color: #0f1923; background: var(--accent); font-weight: 650; cursor: pointer; }
@@ -872,6 +894,10 @@ header h1 {
 
 /* Responsive H5 layout: desktop sidebar becomes a touch-friendly drawer. */
 @media (max-width: 900px) {
+  .node-session-page { padding: .75rem; }
+  .node-session-page-grid { grid-template-columns: 1fr; grid-template-rows: minmax(320px, 1fr) minmax(280px, .8fr); overflow: auto; }
+  .node-session-page-header h1 { font-size: 1rem; }
+  .node-session-page-header { gap: .55rem; }
   .container { grid-template-columns: minmax(0, 1fr); }
   .container > header, .container > main, .container > footer { grid-column: 1; }
   .sidebar {

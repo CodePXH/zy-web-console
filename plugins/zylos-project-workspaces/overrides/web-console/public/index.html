@@ -190,6 +190,28 @@
     </div>
   </div>
 
+  <div id="node-session-page" class="node-session-page" hidden>
+    <div class="node-session-page-header">
+      <button id="node-session-page-back" class="node-back" type="button">← <span data-i18n="nodeBack">Back to nodes</span></button>
+      <div><h1 id="node-session-page-title" data-i18n="nodeSessionTitle">Node control session</h1><p id="node-session-page-meta" class="dashboard-subtitle"></p></div>
+      <span id="node-session-page-status" class="node-status"></span>
+    </div>
+    <div class="node-session-page-grid">
+      <section class="node-session-conversation" aria-labelledby="node-session-task-title">
+        <div class="node-session-section-heading"><h2 id="node-session-task-title" data-i18n="nodeTaskConsole">Task console</h2><span data-i18n="nodeTaskConsoleHint">Run controlled tasks on this node</span></div>
+        <div id="node-session-conversation-log" class="node-session-conversation-log"><div class="node-session-empty" data-i18n="nodeSessionReady">Session ready. Choose a controlled task to begin.</div></div>
+        <form id="node-session-task-form" class="node-session-task-form">
+          <select id="node-session-command" aria-label="Task"><option value="system_info" data-i18n="nodeCommandSystemInfo">System info</option><option value="working_directory" data-i18n="nodeCommandWorkingDirectory">Working directory</option><option value="whoami" data-i18n="nodeCommandWhoami">Current user</option></select>
+          <button type="submit" class="node-session-run" data-i18n="nodeRunCommand">Run diagnostic</button>
+        </form>
+      </section>
+      <aside class="node-session-inspector">
+        <div class="node-session-section-heading"><h2 data-i18n="nodeDetails">Node details</h2><span data-i18n="nodeTaskHistory">Task history</span></div>
+        <div id="node-session-content" class="node-session-content"></div>
+      </aside>
+    </div>
+  </div>
+
   <script src="markdown-it.min.js"></script>
   <script src="i18n.js"></script>
   <script src="app.js"></script>

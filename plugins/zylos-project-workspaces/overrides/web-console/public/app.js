@@ -1441,6 +1441,14 @@ function setupNodeControl(basePath, user) {
   const list = document.getElementById('nodes-list');
   const detail = document.getElementById('node-detail');
   const sessionHeader = document.getElementById('node-session-header');
+  const sessionPage = document.getElementById('node-session-page');
+  const sessionContent = document.getElementById('node-session-content');
+  const sessionLog = document.getElementById('node-session-conversation-log');
+  const sessionTaskForm = document.getElementById('node-session-task-form');
+  const sessionCommand = document.getElementById('node-session-command');
+  const sessionTitle = document.getElementById('node-session-page-title');
+  const sessionMeta = document.getElementById('node-session-page-meta');
+  const sessionStatus = document.getElementById('node-session-page-status');
   if (!button || !modal || !close || !form || !result || !list || !detail || !sessionHeader) return;
   button.style.display = '';
   let refreshTimer = null;
@@ -1462,6 +1470,15 @@ function setupNodeControl(basePath, user) {
     list.hidden = false;
   };
   const renderDetail = (node) => {
+    if (sessionNodeId && sessionPage && sessionContent) {
+      modal.hidden = true;
+      sessionPage.hidden = false;
+      sessionTitle.textContent = node.name;
+      sessionMeta.textContent = `${node.platform} · ${node.architecture} · ${node.agent_version}`;
+      sessionStatus.className = `node-status node-status-${node.status}`;
+      sessionStatus.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
+      sessionContent.appendChild(detail);
+    }
     modal.classList.add('node-session-active');
     sessionHeader.hidden = false;
     sessionHeader.textContent = '';
@@ -1551,6 +1568,22 @@ function setupNodeControl(basePath, user) {
     showList();
     if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
+  document.getElementById('node-session-page-back')?.addEventListener('click', () => { window.location.assign(`${basePath}/nodeControl`); });
+  sessionTaskForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!sessionNodeId || !sessionLog) return;
+    const command = sessionCommand.value;
+    const entry = document.createElement('div'); entry.className = 'node-session-entry node-session-entry-request'; entry.textContent = `${t('nodeTaskRequest')}: ${command}`; sessionLog.appendChild(entry);
+    const responseEntry = document.createElement('pre'); responseEntry.className = 'node-session-entry node-session-entry-response'; responseEntry.textContent = t('nodeCommandRunning'); sessionLog.appendChild(responseEntry); sessionLog.scrollTop = sessionLog.scrollHeight;
+    try {
+      const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(decodeURIComponent(sessionNodeId))}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || t('unavailable'));
+      let task = data.task;
+      for (let attempt = 0; attempt < 40 && task && !['completed', 'failed', 'cancelled'].includes(task.status); attempt += 1) { await new Promise((resolve) => setTimeout(resolve, 500)); task = (await (await fetch(`${basePath}/api/admin/node-tasks/${encodeURIComponent(task.id)}`)).json()).task; }
+      responseEntry.textContent = task?.output || task?.error || t('nodeCommandNoOutput');
+    } catch (error) { responseEntry.textContent = error.message; }
+    sessionLog.scrollTop = sessionLog.scrollHeight;
+  });
   button.addEventListener('click', async () => {
     result.hidden = true; result.textContent = ''; modal.hidden = false;
     try { const nodes = await loadNodes(); if (sessionNodeId) { const node = nodes.find((item) => item.id === decodeURIComponent(sessionNodeId)); if (node) renderDetail(node); else { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = t('nodeSessionNotFound'); list.appendChild(message); } } } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); }
