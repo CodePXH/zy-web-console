@@ -1,5 +1,11 @@
 # Zylos Node Agent changelog
 
+## v0.1.4-p1.4 — 2026-12-01
+
+- Adds MCP-compatible control-plane envelopes for the existing allowlisted
+  commands and sandboxed file operations.
+- No new unrestricted Agent capability is introduced.
+
 ## v0.1.3-p1.3 — 2026-12-01
 
 - Adds sandboxed list/read/write file operations with 1 MiB per-file limits.

@@ -292,6 +292,12 @@ const clients = new Set();
 const nodeClients = new Map();
 const nodeTasks = new Map();
 const NODE_COMMANDS = new Set(['system_info', 'working_directory', 'whoami']);
+const MCP_NODE_TOOLS = [
+  { name: 'zylos_node_command', description: 'Run one allowlisted read-only diagnostic command on an enrolled node.', inputSchema: { type: 'object', required: ['node_id', 'command'], properties: { node_id: { type: 'string' }, command: { type: 'string', enum: [...NODE_COMMANDS] } } } },
+  { name: 'zylos_node_file_list', description: 'List entries inside an enrolled node sandbox.', inputSchema: { type: 'object', required: ['node_id'], properties: { node_id: { type: 'string' }, path: { type: 'string' } } } },
+  { name: 'zylos_node_file_read', description: 'Read a file inside an enrolled node sandbox as base64.', inputSchema: { type: 'object', required: ['node_id', 'path'], properties: { node_id: { type: 'string' }, path: { type: 'string' } } } },
+  { name: 'zylos_node_file_write', description: 'Write base64 content to a file inside an enrolled node sandbox.', inputSchema: { type: 'object', required: ['node_id', 'path', 'content'], properties: { node_id: { type: 'string' }, path: { type: 'string' }, content: { type: 'string' } } } }
+];
 
 function revokeUserClients(userId) {
   for (const client of clients) {
@@ -1106,6 +1112,58 @@ app.post('/api/admin/node-enrollment-tokens', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/nodes', requireAdmin, (_req, res) => res.json({ nodes: nodeControl.list() }));
+
+function runNodeTask({ nodeId, kind, command, operation, filePath, content, actorUserId }) {
+  const client = nodeClients.get(nodeId);
+  if (!client || client.readyState !== 1) return Promise.reject(new Error('Node is offline'));
+  const taskId = crypto.randomUUID();
+  const task = { id: taskId, kind, node_id: nodeId, command, operation, path: filePath, status: 'queued', output: '', data: null, error: null, created_at: Date.now(), finished_at: null, actor_user_id: actorUserId };
+  nodeTasks.set(taskId, task);
+  const payload = kind === 'command' ? { taskId, command, timeoutMs: 30_000 } : { taskId, operation, path: filePath || '.', content };
+  nodeControl.audit({ nodeId, actorUserId, eventType: kind === 'command' ? 'node_command_requested' : 'node_file_requested', details: { task_id: taskId, command, operation, path: filePath } });
+  client.send(JSON.stringify({ type: kind === 'command' ? 'node.command' : 'node.file_request', taskId, data: payload }));
+  task.status = 'running';
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const current = nodeTasks.get(taskId);
+      if (!current || ['completed', 'failed', 'cancelled'].includes(current.status) || Date.now() - started > 30_000) {
+        clearInterval(timer);
+        if (current && current.status === 'running' && Date.now() - started > 30_000) { current.status = 'failed'; current.error = 'Task timed out'; current.finished_at = Date.now(); }
+        resolve(current || task);
+      }
+    }, 100);
+  });
+}
+
+app.post('/api/mcp', requireAdmin, async (req, res) => {
+  const request = req.body || {};
+  const jsonrpc = request.jsonrpc || '2.0';
+  const id = request.id ?? null;
+  const reply = (result) => res.json({ jsonrpc, id, result });
+  const error = (code, message) => res.json({ jsonrpc, id, error: { code, message } });
+  if (request.method === 'tools/list') return reply({ tools: MCP_NODE_TOOLS });
+  if (request.method !== 'tools/call') return error(-32601, 'Only tools/list and tools/call are supported');
+  const name = request.params?.name;
+  const args = request.params?.arguments || {};
+  if (!MCP_NODE_TOOLS.some((tool) => tool.name === name)) return error(-32602, 'Unknown tool');
+  const nodeId = String(args.node_id || '');
+  if (!nodeId) return error(-32602, 'node_id is required');
+  try {
+    let task;
+    if (name === 'zylos_node_command') {
+      if (!NODE_COMMANDS.has(String(args.command))) return error(-32602, 'Command is not allowed');
+      task = await runNodeTask({ nodeId, kind: 'command', command: String(args.command), actorUserId: getIdentity(req).user.id });
+    } else {
+      const operation = name.endsWith('_list') ? 'list' : name.endsWith('_read') ? 'read' : 'write';
+      const filePath = String(args.path || '.');
+      if (filePath.startsWith('/') || filePath.includes('..')) return error(-32602, 'Path must stay inside the node sandbox');
+      task = await runNodeTask({ nodeId, kind: 'file', operation, filePath, content: operation === 'write' ? String(args.content || '') : undefined, actorUserId: getIdentity(req).user.id });
+    }
+    if (task.status !== 'completed') return error(-32001, task.error || 'Node task failed');
+    return reply({ content: [{ type: 'text', text: JSON.stringify(task.data ?? task.output ?? '') }], isError: false });
+  } catch (taskError) { return error(-32000, taskError.message); }
+});
 
 app.post('/api/admin/nodes/:id/commands', requireAdmin, (req, res) => {
   const nodeId = req.params.id;
