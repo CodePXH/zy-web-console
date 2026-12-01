@@ -1445,7 +1445,11 @@ function setupNodeControl(basePath, user) {
   button.style.display = '';
   let refreshTimer = null;
   const sessionNodeId = window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
-  const openSession = (node) => { window.location.assign(`${basePath}/nodeControl/session/${encodeURIComponent(node.id)}`); };
+  const openSession = (node) => {
+    const target = `${basePath}/nodeControl/session/${encodeURIComponent(node.id)}`;
+    const sessionWindow = window.open(target, '_blank', 'noopener,noreferrer');
+    if (!sessionWindow) window.location.assign(target);
+  };
   const showList = () => {
     if (sessionNodeId) { window.location.assign(`${basePath}/nodeControl`); return; }
     modal.classList.remove('node-session-active');
