@@ -31,6 +31,7 @@ remote-command, file, process, or MCP execution capability. See
 
 P1.1 diagnostics are documented in [NODE-CONTROL-P1.1](docs/NODE-CONTROL-P1.1.md).
 P1.2 diagnostic commands are documented in [NODE-CONTROL-P1.2](docs/NODE-CONTROL-P1.2.md).
+P1.3 sandboxed file operations are documented in [NODE-CONTROL-P1.3](docs/NODE-CONTROL-P1.3.md).
 
 ## Install the existing Web Console plugin
 

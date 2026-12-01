@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -55,6 +57,7 @@ func enroll(ctx context.Context, arguments []string, stdout io.Writer) error {
 	server := flags.String("server", "", "Zylos server URL")
 	code := flags.String("code", "", "one-time enrollment code")
 	name := flags.String("name", "", "node name")
+	root := flags.String("root", "", "sandbox root directory for P1.3 file operations")
 	if err := flags.Parse(arguments); err != nil {
 		return errors.New("usage: zylos-node enroll --server <URL> --code <one-time-code> [--name <name>]")
 	}
@@ -66,6 +69,19 @@ func enroll(ctx context.Context, arguments []string, stdout io.Writer) error {
 		return err
 	}
 	meta := nodeMetadata(*name)
+	if strings.TrimSpace(*root) == "" {
+		*root, err = defaultRoot()
+		if err != nil {
+			return err
+		}
+	}
+	*root, err = filepath.Abs(*root)
+	if err != nil {
+		return fmt.Errorf("sandbox root: %w", err)
+	}
+	if err := os.MkdirAll(*root, 0700); err != nil {
+		return fmt.Errorf("sandbox root: %w", err)
+	}
 	body, err := json.Marshal(struct {
 		Code string `json:"code"`
 		metadata
@@ -103,7 +119,7 @@ func enroll(ctx context.Context, arguments []string, stdout io.Writer) error {
 	if result.NodeID == "" || result.NodeToken == "" {
 		return errors.New("enrollment response omitted node credentials")
 	}
-	if err := writeConfig(Config{ProtocolVersion: result.ProtocolVersion, ServerURL: serverURL.String(), NodeID: result.NodeID, NodeToken: result.NodeToken, Name: meta.Name, EnrolledAt: time.Now().UTC().Format(time.RFC3339)}); err != nil {
+	if err := writeConfig(Config{ProtocolVersion: result.ProtocolVersion, ServerURL: serverURL.String(), NodeID: result.NodeID, NodeToken: result.NodeToken, Name: meta.Name, Root: *root, EnrolledAt: time.Now().UTC().Format(time.RFC3339)}); err != nil {
 		return fmt.Errorf("save configuration: %w", err)
 	}
 	fmt.Fprintf(stdout, "Enrolled node %s. Run `zylos-node run` to connect.\n", result.NodeID)
@@ -117,6 +133,19 @@ func run(parent context.Context, stdout, stderr io.Writer) error {
 	}
 	if !validConfig(config) {
 		return errors.New("this device is not enrolled; run `zylos-node enroll` first")
+	}
+	if strings.TrimSpace(config.Root) == "" {
+		config.Root, err = defaultRoot()
+		if err != nil {
+			return err
+		}
+	}
+	config.Root, err = filepath.Abs(config.Root)
+	if err != nil {
+		return fmt.Errorf("sandbox root: %w", err)
+	}
+	if err := os.MkdirAll(config.Root, 0700); err != nil {
+		return fmt.Errorf("sandbox root: %w", err)
 	}
 	// os.Interrupt is available on every supported target. Service wrappers can
 	// cancel their process and let the reconnect loop end with the process.
@@ -159,6 +188,7 @@ func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer, r
 	}
 	defer connection.Close()
 	meta := nodeMetadata(config.Name)
+	meta.SandboxRoot = config.Root
 	meta.ConnectionState = "connected"
 	meta.ReconnectAttempts = reconnectAttempts
 	if err := connection.WriteJSON(struct {
@@ -196,6 +226,19 @@ type commandResult struct {
 	TaskID string `json:"taskId"`
 	Status string `json:"status"`
 	Output string `json:"output,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+type fileRequest struct {
+	TaskID    string `json:"taskId"`
+	Operation string `json:"operation"`
+	Path      string `json:"path"`
+	Content   string `json:"content,omitempty"`
+}
+type fileResult struct {
+	Type   string `json:"type"`
+	TaskID string `json:"taskId"`
+	Status string `json:"status"`
+	Data   any    `json:"data,omitempty"`
 	Error  string `json:"error,omitempty"`
 }
 
@@ -241,6 +284,103 @@ func (m *taskManager) run(parent context.Context, connection *websocket.Conn, me
 		result.Output = result.Output[:32*1024]
 		result.Status = "failed"
 		result.Error = "command output exceeded 32 KiB"
+	}
+	_ = connection.WriteJSON(result)
+}
+
+func sandboxPath(root, requested string) (string, error) {
+	if requested == "" {
+		requested = "."
+	}
+	if filepath.IsAbs(requested) {
+		return "", errors.New("absolute paths are not allowed")
+	}
+	clean := filepath.Clean(requested)
+	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", errors.New("path escapes sandbox")
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, clean), nil
+}
+func (m *taskManager) runFile(parent context.Context, connection *websocket.Conn, message incoming, root string) {
+	var request fileRequest
+	if err := json.Unmarshal(message.Data, &request); err != nil {
+		request.TaskID = message.TaskID
+	}
+	if request.TaskID == "" {
+		request.TaskID = message.TaskID
+	}
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	defer cancel()
+	result := fileResult{Type: "node.file_result", TaskID: request.TaskID, Status: "completed"}
+	select {
+	case <-ctx.Done():
+		result.Status, result.Error = "failed", ctx.Err().Error()
+	default:
+		path, err := sandboxPath(root, request.Path)
+		if err == nil {
+			switch request.Operation {
+			case "list":
+				entries, readErr := os.ReadDir(path)
+				if readErr != nil {
+					err = readErr
+				} else {
+					items := make([]map[string]any, 0, len(entries))
+					for i, entry := range entries {
+						if i >= 200 {
+							break
+						}
+						info, infoErr := entry.Info()
+						if infoErr != nil {
+							continue
+						}
+						items = append(items, map[string]any{"name": entry.Name(), "directory": entry.IsDir(), "size": info.Size()})
+					}
+					result.Data = items
+				}
+			case "read":
+				info, statErr := os.Stat(path)
+				if statErr != nil {
+					err = statErr
+				} else if info.IsDir() {
+					err = errors.New("cannot read a directory")
+				} else if info.Size() > 1<<20 {
+					err = errors.New("file exceeds 1 MiB limit")
+				} else {
+					content, readErr := os.ReadFile(path)
+					if readErr != nil {
+						err = readErr
+					} else {
+						result.Data = map[string]any{"path": request.Path, "content": base64.StdEncoding.EncodeToString(content)}
+					}
+				}
+			case "write":
+				content, decodeErr := base64.StdEncoding.DecodeString(request.Content)
+				if decodeErr != nil {
+					err = errors.New("content must be base64")
+				} else if len(content) > 1<<20 {
+					err = errors.New("file exceeds 1 MiB limit")
+				} else if parentDir := filepath.Dir(path); parentDir != root {
+					if _, statErr := os.Stat(parentDir); statErr != nil {
+						err = statErr
+					}
+				}
+				if err == nil {
+					err = os.WriteFile(path, content, 0600)
+				}
+				if err == nil {
+					result.Data = map[string]any{"path": request.Path, "bytes": len(content)}
+				}
+			default:
+				err = fmt.Errorf("file operation %q is not allowed", request.Operation)
+			}
+		}
+		if err != nil {
+			result.Status, result.Error = "failed", err.Error()
+		}
 	}
 	_ = connection.WriteJSON(result)
 }
@@ -315,6 +455,9 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 			}
 			if message.Type == "node.command_cancel" {
 				tasks.cancel(message.TaskID)
+			}
+			if message.Type == "node.file_request" {
+				go tasks.runFile(ctx, connection, message, meta.SandboxRoot)
 			}
 		}
 	}()

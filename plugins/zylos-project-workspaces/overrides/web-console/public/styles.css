@@ -849,6 +849,8 @@ header h1 {
 .node-capabilities { margin: 0 0 1rem; padding: .7rem .8rem; border: 1px solid rgba(77, 217, 208, .35); border-radius: .6rem; color: var(--text-secondary); line-height: 1.5; }
 .node-command-panel { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0 0 1rem; }
 .node-command-panel select { min-width: 12rem; padding: .45rem .6rem; color: var(--text-primary); border: 1px solid var(--border-color); border-radius: .55rem; background: var(--bg-tertiary); }
+.node-command-panel input, .node-command-panel textarea { min-width: 12rem; padding: .45rem .6rem; color: var(--text-primary); border: 1px solid var(--border-color); border-radius: .55rem; background: var(--bg-tertiary); }
+.node-file-content { width: 100%; min-height: 4rem; resize: vertical; }
 .node-command-output { width: 100%; max-height: 12rem; margin: 0; padding: .7rem; overflow: auto; border: 1px solid var(--border-color); border-radius: .55rem; color: var(--text-primary); background: rgba(0, 0, 0, .18); white-space: pre-wrap; }
 .nodes-list { max-height: min(48dvh, 460px); overflow: auto; border: 1px solid var(--border-color); border-radius: .65rem; }
 .nodes-list table { width: 100%; border-collapse: collapse; font-size: .84rem; }

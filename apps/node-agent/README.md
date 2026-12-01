@@ -1,8 +1,9 @@
 # Zylos Node Agent — P1.1
 
-P1.2 implements enrollment, authenticated WebSocket heartbeats, capability
-reporting, connection diagnostics, and three read-only diagnostic commands. It
-rejects arbitrary shell input and does not access files or expose MCP tools.
+P1.3 implements enrollment, authenticated WebSocket heartbeats, capability
+reporting, connection diagnostics, three read-only diagnostic commands, and
+sandboxed file list/read/write operations. It rejects arbitrary shell input,
+path traversal, and does not expose MCP tools.
 
 Release changes and upgrade guidance are tracked in
 [CHANGELOG.md](CHANGELOG.md).
@@ -29,7 +30,8 @@ or Linux, then run:
 ./zylos-node enroll \
   --server https://zylos.example \
   --code '<one-time-enrollment-code>' \
-  --name 'MacBook-PXH'
+  --name 'MacBook-PXH' \
+  --root "$HOME/zylos-node-workspace"
 ./zylos-node run
 ```
 

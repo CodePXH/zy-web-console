@@ -17,6 +17,7 @@ type Config struct {
 	NodeID          string `json:"nodeId"`
 	NodeToken       string `json:"nodeToken"`
 	Name            string `json:"name"`
+	Root            string `json:"root"`
 	EnrolledAt      string `json:"enrolledAt"`
 }
 
@@ -50,6 +51,14 @@ func configPath() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "config.json"), nil
+}
+
+func defaultRoot() (string, error) {
+	dir, err := configDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "workspace"), nil
 }
 
 func readConfig() (*Config, error) {

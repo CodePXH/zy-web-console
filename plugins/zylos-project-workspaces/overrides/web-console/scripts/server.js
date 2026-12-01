@@ -787,7 +787,7 @@ nodeWss.on('connection', (ws) => {
     let message;
     try { message = JSON.parse(String(raw)); } catch { return reject('Invalid node message'); }
     if (!nodeId) {
-      if (message?.type !== 'node.hello' || ![1, 2].includes(message?.protocolVersion)) return reject('Unsupported node protocol');
+  if (message?.type !== 'node.hello' || ![1, 2, 3].includes(message?.protocolVersion)) return reject('Unsupported node protocol');
       const node = nodeControl.authenticate(message.nodeId, message.token);
       if (!node) return reject('Node authentication failed');
       nodeId = node.id;
@@ -797,7 +797,7 @@ nodeWss.on('connection', (ws) => {
       nodeClients.set(nodeId, ws);
       acceptHeartbeat(message.data || {});
       nodeControl.connected(nodeId, { protocolVersion: message.protocolVersion, capabilities: message.data?.capabilities });
-      ws.send(JSON.stringify({ type: 'node.ready', protocolVersion: 2, heartbeatIntervalMs: 30_000, serverCapabilities: ['heartbeat', 'diagnostics', 'task-state'] }));
+      ws.send(JSON.stringify({ type: 'node.ready', protocolVersion: 3, heartbeatIntervalMs: 30_000, serverCapabilities: ['heartbeat', 'diagnostics', 'task-state', 'file-list', 'file-read', 'file-write'] }));
       return;
     }
     if (message?.type === 'node.heartbeat') return acceptHeartbeat(message.data || {});
@@ -809,6 +809,16 @@ nodeWss.on('connection', (ws) => {
       task.error = message.error ? String(message.error).slice(0, 300) : null;
       task.finished_at = Date.now();
       nodeControl.audit({ nodeId, eventType: 'node_command_result', details: { task_id: task.id, status: task.status, output_bytes: Buffer.byteLength(task.output), error: task.error } });
+      return;
+    }
+    if (message?.type === 'node.file_result') {
+      const task = nodeTasks.get(String(message.taskId || ''));
+      if (!task || task.node_id !== nodeId || task.kind !== 'file') return reject('Unknown file task');
+      task.status = message.status === 'completed' ? 'completed' : 'failed';
+      task.data = message.data || null;
+      task.error = message.error ? String(message.error).slice(0, 300) : null;
+      task.finished_at = Date.now();
+      nodeControl.audit({ nodeId, eventType: 'node_file_result', details: { task_id: task.id, operation: task.operation, status: task.status, error: task.error } });
       return;
     }
     if (message?.type === 'node.diagnostic') {
@@ -1129,6 +1139,27 @@ app.post('/api/admin/node-tasks/:id/cancel', requireAdmin, (req, res) => {
   nodeControl.audit({ nodeId: task.node_id, actorUserId: getIdentity(req).user.id, eventType: 'node_command_cancelled', details: { task_id: task.id } });
   res.json({ task });
 });
+
+function queueNodeFileTask(req, res, operation) {
+  const nodeId = req.params.id;
+  const client = nodeClients.get(nodeId);
+  if (!client || client.readyState !== 1) return res.status(409).json({ error: 'Node is offline' });
+  const requestedPath = String(req.body?.path || req.query?.path || '.');
+  if (requestedPath.startsWith('/') || requestedPath.includes('..')) return res.status(400).json({ error: 'Path must stay inside the node sandbox' });
+  const content = operation === 'write' ? String(req.body?.content || '') : undefined;
+  if (operation === 'write' && content.length > 1_400_000) return res.status(413).json({ error: 'Encoded content is too large' });
+  const taskId = crypto.randomUUID();
+  const task = { id: taskId, kind: 'file', node_id: nodeId, operation, path: requestedPath, status: 'queued', data: null, error: null, created_at: Date.now(), finished_at: null, actor_user_id: getIdentity(req).user.id };
+  nodeTasks.set(taskId, task);
+  nodeControl.audit({ nodeId, actorUserId: task.actor_user_id, eventType: 'node_file_requested', details: { task_id: taskId, operation, path: requestedPath } });
+  client.send(JSON.stringify({ type: 'node.file_request', taskId, data: { taskId, operation, path: requestedPath, content } }));
+  task.status = 'running';
+  res.status(202).json({ task });
+}
+app.get('/api/admin/nodes/:id/files', requireAdmin, (req, res) => queueNodeFileTask(req, res, 'list'));
+app.post('/api/admin/nodes/:id/files', requireAdmin, (req, res) => queueNodeFileTask(req, res, 'list'));
+app.post('/api/admin/nodes/:id/files/read', requireAdmin, (req, res) => queueNodeFileTask(req, res, 'read'));
+app.put('/api/admin/nodes/:id/files', requireAdmin, (req, res) => queueNodeFileTask(req, res, 'write'));
 
 app.post('/api/admin/nodes/:id/revoke', requireAdmin, (req, res) => {
   const nodeId = req.params.id;
