@@ -1478,6 +1478,13 @@ function setupNodeControl(basePath, user) {
     cancel.addEventListener('click', () => card.remove());
     card.append(text, preview, confirm, cancel); sessionChatLog.appendChild(card); sessionChatLog.scrollTop = sessionChatLog.scrollHeight;
   };
+  const renderNodePlan = (plan) => {
+    if (!sessionChatLog || !plan) return;
+    const card = document.createElement('div'); card.className = 'node-plan-card';
+    const title = document.createElement('strong'); title.textContent = `${t('nodeTaskPlan')} · ${String(plan.risk_level || 'medium').toUpperCase()}`;
+    const steps = document.createElement('ol'); (plan.steps || []).forEach((step) => { const item = document.createElement('li'); item.textContent = step; steps.appendChild(item); });
+    card.append(title, steps); sessionChatLog.appendChild(card); sessionChatLog.scrollTop = sessionChatLog.scrollHeight;
+  };
   const updateNodeConnection = (node) => {
     currentNode = node;
     if (!sessionStatus) return;
@@ -1684,14 +1691,22 @@ function setupNodeControl(basePath, user) {
     event.preventDefault();
     const message = sessionChatInput?.value.trim();
     if (!message) return;
-    if (isHighRiskGoal(message) && confirmedNodeGoal !== message) {
+    await nodeSessionReady;
+    let plan = null;
+    if (nodeSession?.id && confirmedNodeGoal !== message) {
+      try {
+        const planResponse = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/plan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ goal: message }) });
+        const planData = await planResponse.json();
+        if (planResponse.ok) { plan = planData.plan; renderNodePlan(plan); }
+      } catch { /* policy fallback below remains conservative */ }
+    }
+    if ((plan?.confirmation_required || isHighRiskGoal(message)) && confirmedNodeGoal !== message) {
       if (nodeSession?.id) await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'waiting_confirmation' }) });
       requestNodeConfirmation(message); return;
     }
     confirmedNodeGoal = null;
     sessionChatInput.disabled = true;
     try {
-      await nodeSessionReady;
       if (!nodeSession?.project_id || !nodeSession?.conversation_id) throw new Error(t('unavailable'));
       const response = await fetch(`${basePath}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, projectId: nodeSession.project_id, conversationId: nodeSession.conversation_id }) });
       const data = await response.json();

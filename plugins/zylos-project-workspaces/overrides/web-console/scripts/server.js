@@ -208,7 +208,11 @@ wcDb.exec(`
     status TEXT NOT NULL DEFAULT 'active',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
-    closed_at INTEGER
+    closed_at INTEGER,
+    goal TEXT,
+    risk_level TEXT NOT NULL DEFAULT 'low',
+    plan_json TEXT,
+    confirmation_required INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS idx_node_sessions_user_updated ON node_sessions(user_id, updated_at DESC);
   CREATE INDEX IF NOT EXISTS idx_node_sessions_node_updated ON node_sessions(node_id, updated_at DESC);
@@ -224,6 +228,11 @@ wcDb.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_node_session_events_session_created ON node_session_events(session_id, created_at ASC);
 `);
+const nodeSessionColumns = wcDb.prepare("PRAGMA table_info(node_sessions)").all().map((column) => column.name);
+if (!nodeSessionColumns.includes('goal')) wcDb.exec('ALTER TABLE node_sessions ADD COLUMN goal TEXT');
+if (!nodeSessionColumns.includes('risk_level')) wcDb.exec("ALTER TABLE node_sessions ADD COLUMN risk_level TEXT NOT NULL DEFAULT 'low'");
+if (!nodeSessionColumns.includes('plan_json')) wcDb.exec('ALTER TABLE node_sessions ADD COLUMN plan_json TEXT');
+if (!nodeSessionColumns.includes('confirmation_required')) wcDb.exec('ALTER TABLE node_sessions ADD COLUMN confirmation_required INTEGER NOT NULL DEFAULT 0');
 
 // Preserve access on upgrade: the existing console password becomes the initial admin password.
 if (userStore.count() === 0) {
@@ -344,6 +353,17 @@ function recordNodeSessionEvent({ sessionId, nodeId, eventType, taskId = null, s
   wcDb.prepare(`INSERT INTO node_session_events (session_id, node_id, event_type, task_id, status, details_json, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(sessionId, nodeId, eventType, taskId, status, details ? JSON.stringify(details) : null, Date.now());
   wcDb.prepare('UPDATE node_sessions SET updated_at = ? WHERE id = ?').run(Date.now(), sessionId);
+}
+
+function buildNodePlan(goal) {
+  const text = String(goal || '').trim().slice(0, 4000);
+  const highRisk = /(^|\s)(sudo|rm\s+-rf|kill|shutdown|reboot|chmod\s+777)(\s|$)/i.test(text)
+    || /(删除|清理|修改系统|安装|卸载|写入配置|执行命令|提权)/.test(text);
+  const riskLevel = highRisk ? 'high' : /读取|查看|查询|状态|信息|列出|分析/.test(text) ? 'low' : 'medium';
+  const steps = riskLevel === 'high'
+    ? ['解析目标并确认影响范围', '等待用户确认高风险操作', '在目标节点沙箱中执行', '回传结果并记录审计']
+    : ['解析目标和所需能力', '在目标节点执行受控操作', '回传结果并由云端总结'];
+  return { goal: text, risk_level: riskLevel, confirmation_required: highRisk, steps, generated_at: Date.now(), generator: 'zylos-policy-planner-v1' };
 }
 const NODE_COMMANDS = new Set(['system_info', 'working_directory', 'whoami']);
 const MCP_NODE_TOOLS = [
@@ -943,6 +963,20 @@ app.get('/api/conversations', (req, res) => {
     `);
 
     const conversations = stmt.all(endpointFor(conversation), limit).map((message) => cleanMessageForDisplay(message, conversation));
+    const nodeSession = wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
+      .get(identity.user.id, conversation.project_id, conversation.id);
+    if (nodeSession) {
+      const pending = wcDb.prepare("SELECT * FROM node_session_events WHERE session_id = ? AND event_type = 'task_dispatched' ORDER BY created_at DESC, id DESC LIMIT 1").get(nodeSession.id);
+      if (pending) {
+        const finished = wcDb.prepare("SELECT 1 FROM node_session_events WHERE session_id = ? AND task_id = ? AND event_type = 'task_result' LIMIT 1").get(nodeSession.id, pending.task_id);
+        const response = db.prepare("SELECT id, timestamp, content FROM conversations WHERE channel = 'web-console' AND endpoint_id = ? AND direction = 'out' AND timestamp >= ? ORDER BY timestamp ASC LIMIT 1")
+          .get(endpointFor(conversation), pending.created_at);
+        if (!finished && response) {
+          recordNodeSessionEvent({ sessionId: nodeSession.id, nodeId: nodeSession.node_id, eventType: 'task_result', taskId: pending.task_id, status: 'completed', details: { message_id: response.id, response_characters: String(response.content || '').length } });
+          wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('active', Date.now(), nodeSession.id);
+        }
+      }
+    }
     res.json(conversations.reverse());
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1014,6 +1048,13 @@ app.post('/api/send', (req, res) => {
   const identity = getIdentity(req);
   const conversation = getConversation(identity.user.id, req.body.projectId, req.body.conversationId);
   if (!conversation) return res.status(404).json({ success: false, error: 'conversation_not_found' });
+  const nodeSession = wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
+    .get(identity.user.id, conversation.project_id, conversation.id);
+  const taskId = nodeSession ? crypto.randomUUID() : null;
+  if (nodeSession) {
+    recordNodeSessionEvent({ sessionId: nodeSession.id, nodeId: nodeSession.node_id, eventType: 'task_requested', taskId, status: 'queued', details: { goal: String(req.body.message || '').slice(0, 4000), source: 'conversation' } });
+    wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('running', Date.now(), nodeSession.id);
+  }
   sendConsoleMessage({
     content: req.body.message || '',
     attachmentIds: req.body.attachments,
@@ -1021,7 +1062,8 @@ app.post('/api/send', (req, res) => {
     userId: identity.user.id,
     conversation
   }).then(() => {
-    res.json({ success: true, message: 'Message sent to Claude' });
+    if (nodeSession) recordNodeSessionEvent({ sessionId: nodeSession.id, nodeId: nodeSession.node_id, eventType: 'task_dispatched', taskId, status: 'running', details: { conversation_id: conversation.id } });
+    res.json({ success: true, message: 'Message sent to Claude', task_id: taskId });
   }).catch((err) => jsonError(res, err));
 });
 
@@ -1202,6 +1244,17 @@ app.get('/api/admin/node-sessions/:id/events', requireAdmin, (req, res) => {
     FROM node_session_events WHERE session_id = ? ORDER BY created_at ASC, id ASC`).all(session.id)
     .map((event) => ({ ...event, details: event.details_json ? JSON.parse(event.details_json) : null }));
   res.json({ session, events });
+});
+
+app.post('/api/admin/node-sessions/:id/plan', requireAdmin, (req, res) => {
+  const identity = getIdentity(req);
+  const session = getNodeSession(identity.user.id, req.params.id);
+  if (!session) return res.status(404).json({ error: 'Node session not found' });
+  const plan = buildNodePlan(req.body?.goal);
+  wcDb.prepare(`UPDATE node_sessions SET goal = ?, risk_level = ?, plan_json = ?, confirmation_required = ?, status = ?, updated_at = ? WHERE id = ?`)
+    .run(plan.goal, plan.risk_level, JSON.stringify(plan), plan.confirmation_required ? 1 : 0, plan.confirmation_required ? 'waiting_confirmation' : 'active', Date.now(), session.id);
+  recordNodeSessionEvent({ sessionId: session.id, nodeId: session.node_id, eventType: 'plan_generated', status: plan.risk_level, details: plan });
+  res.status(201).json({ plan, session: wcDb.prepare('SELECT * FROM node_sessions WHERE id = ?').get(session.id) });
 });
 
 app.patch('/api/admin/node-sessions/:id', requireAdmin, (req, res) => {
