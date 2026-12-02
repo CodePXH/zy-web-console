@@ -1758,7 +1758,7 @@ function setupNodeControl(basePath, user) {
   });
   button.addEventListener('click', async () => {
     result.hidden = true; result.textContent = ''; modal.hidden = false;
-    try { const nodes = await loadNodes(); if (sessionNodeId) { const node = nodes.find((item) => item.id === decodeURIComponent(sessionNodeId)); if (node) renderDetail(node); else { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = t('nodeSessionNotFound'); list.appendChild(message); } } } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); }
+    try { const nodes = await loadNodes(); if (sessionNodeId) { const node = nodes.find((item) => item.id === decodeURIComponent(sessionNodeId)); if (node) renderDetail(node); else { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = t('nodeSessionNotFound'); list.appendChild(message); } } } catch (error) { list.textContent = ''; const message = document.createElement('p'); message.className = 'usage-empty'; message.textContent = error.message; list.appendChild(message); if (connectionAlert) { connectionAlert.hidden = false; connectionAlert.textContent = `节点接口错误：${error.message}`; } }
     if (!refreshTimer) refreshTimer = setInterval(() => { if (!modal.hidden) loadNodes().catch(() => {}); }, 15_000);
   });
   if (window.location.pathname.replace(/\/$/, '').endsWith('/nodeControl') || sessionNodeId) setTimeout(() => button.click(), 0);
