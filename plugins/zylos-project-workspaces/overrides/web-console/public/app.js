@@ -1620,9 +1620,9 @@ function setupNodeControl(basePath, user) {
     const sessionBack = document.createElement('button'); sessionBack.type = 'button'; sessionBack.className = 'node-back'; sessionBack.textContent = `← ${t('nodeBack')}`; sessionBack.addEventListener('click', () => { closeNodeSession().finally(() => window.location.assign(`${basePath}/nodeControl`)); });
     const sessionHeaderTitle = document.createElement('div'); sessionHeaderTitle.className = 'node-session-title';
     const sessionName = document.createElement('strong'); sessionName.textContent = node.name;
-    const sessionMeta = document.createElement('span'); sessionMeta.textContent = `${node.platform} · ${node.agent_version}`;
+    const sessionHeaderMeta = document.createElement('span'); sessionHeaderMeta.textContent = `${node.platform} · ${node.agent_version}`;
     const sessionBadge = document.createElement('span'); sessionBadge.className = `node-status node-status-${node.status}`; sessionBadge.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
-    sessionHeaderTitle.append(sessionName, sessionMeta, sessionBadge); sessionHeader.append(sessionBack, sessionHeaderTitle);
+    sessionHeaderTitle.append(sessionName, sessionHeaderMeta, sessionBadge); sessionHeader.append(sessionBack, sessionHeaderTitle);
     form.hidden = true;
     list.hidden = true;
     detail.hidden = false;
