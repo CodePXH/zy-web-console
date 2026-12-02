@@ -1708,7 +1708,9 @@ function setupNodeControl(basePath, user) {
     event.preventDefault();
     const message = sessionChatInput?.value.trim();
     if (!message) return;
-    await nodeSessionReady;
+    // A failed first bootstrap must not poison the send path forever.  Older
+    // tabs can recover by creating the session again from the current node.
+    try { await nodeSessionReady; } catch { nodeSessionReady = Promise.resolve(null); }
     if (!nodeSession && currentNode?.id) {
       // Recover old tabs whose initial page bootstrap was skipped or interrupted.
       await loadNodeSession(currentNode);
