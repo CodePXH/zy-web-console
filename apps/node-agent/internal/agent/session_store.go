@@ -29,6 +29,28 @@ type localSessionEvent struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
+func (s *localSessionStore) read(sessionID string, cursor, limit int) ([]localSessionEvent, int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if cursor < 0 { cursor = 0 }
+	if limit <= 0 || limit > 500 { limit = 500 }
+	path := filepath.Join(s.root, safeSessionID(sessionID), "events.jsonl")
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) { return []localSessionEvent{}, cursor, nil }
+	if err != nil { return nil, cursor, err }
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	if len(lines) == 1 && lines[0] == "" { return []localSessionEvent{}, cursor, nil }
+	if cursor > len(lines) { cursor = len(lines) }
+	end := cursor + limit
+	if end > len(lines) { end = len(lines) }
+	result := make([]localSessionEvent, 0, end-cursor)
+	for _, line := range lines[cursor:end] {
+		var event localSessionEvent
+		if json.Unmarshal([]byte(line), &event) == nil { result = append(result, event) }
+	}
+	return result, end, nil
+}
+
 func newLocalSessionStore() (*localSessionStore, error) {
 	dir, err := configDir()
 	if err != nil {

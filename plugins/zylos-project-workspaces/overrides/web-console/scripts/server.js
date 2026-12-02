@@ -339,6 +339,18 @@ try {
 const clients = new Set();
 const nodeClients = new Map();
 const nodeTasks = new Map();
+const nodeHistoryRequests = new Map();
+
+function requestNodeHistory(nodeId, sessionId, cursor = 0, limit = 500) {
+  const client = nodeClients.get(nodeId);
+  if (!client || client.readyState !== 1) return Promise.reject(new Error('Node is offline'));
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { nodeHistoryRequests.delete(requestId); reject(new Error('Node history request timed out')); }, 10_000);
+    nodeHistoryRequests.set(requestId, { resolve, reject, timer });
+    client.send(JSON.stringify({ type: 'node.session_history', data: { requestId, sessionId, cursor, limit } }));
+  });
+}
 
 function createNodeSession({ userId, nodeId, projectId = null, conversationId = null }) {
   const node = nodeControl.list().find((item) => item.id === nodeId);
@@ -931,6 +943,15 @@ nodeWss.on('connection', (ws) => {
       if (task.session_id) wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('active', Date.now(), task.session_id);
       return;
     }
+    if (message?.type === 'node.session_history_result') {
+      const pending = nodeHistoryRequests.get(String(message.requestId || ''));
+      if (!pending) return;
+      nodeHistoryRequests.delete(String(message.requestId));
+      clearTimeout(pending.timer);
+      if (message.error) pending.reject(new Error(String(message.error)));
+      else pending.resolve({ session_id: message.sessionId, cursor: Number(message.cursor) || 0, events: Array.isArray(message.events) ? message.events : [] });
+      return;
+    }
     if (message?.type === 'node.diagnostic') {
       nodeControl.audit({ nodeId, eventType: 'node_diagnostic', details: message.data || {} });
       return ws.send(JSON.stringify({ type: 'node.diagnostic_ack', at: Date.now() }));
@@ -1275,6 +1296,19 @@ app.get('/api/admin/node-sessions/:id/events', requireAdmin, (req, res) => {
     FROM node_session_events WHERE session_id = ? ORDER BY created_at ASC, id ASC`).all(session.id)
     .map((event) => ({ ...event, details: event.details_json ? JSON.parse(event.details_json) : null }));
   res.json({ session, events });
+});
+
+app.get('/api/admin/node-sessions/:id/local-events', requireAdmin, async (req, res) => {
+  const identity = getIdentity(req);
+  const session = getNodeSession(identity.user.id, req.params.id);
+  if (!session) return res.status(404).json({ error: 'Node session not found' });
+  const cursor = Math.max(Number.parseInt(req.query.cursor, 10) || 0, 0);
+  try {
+    const result = await requestNodeHistory(session.node_id, session.id, cursor, 500);
+    res.json(result);
+  } catch (error) {
+    res.status(409).json({ error: error.message, cursor });
+  }
 });
 
 app.post('/api/admin/node-sessions/:id/plan', requireAdmin, (req, res) => {

@@ -1572,6 +1572,19 @@ function setupNodeControl(basePath, user) {
     const history = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/events`);
     const historyData = await history.json();
     renderSessionEvents(historyData.events || []);
+    // Prefer the node-local event log when the agent supports it. The cloud
+    // history remains a compatibility fallback for older agents.
+    const localHistory = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/local-events`);
+    if (localHistory.ok) {
+      const localData = await localHistory.json();
+      const events = (localData.events || []).map((event) => ({
+        event_type: event.type,
+        task_id: event.task_id,
+        status: event.status,
+        details: { command: event.command, output: event.output, error: event.error }
+      }));
+      if (events.length) renderSessionEvents(events);
+    }
     await loadNodeChat();
     if (chatTimer) clearInterval(chatTimer);
     chatTimer = setInterval(() => loadNodeChat().catch(() => {}), 2500);

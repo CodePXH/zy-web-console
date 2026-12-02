@@ -246,6 +246,20 @@ type fileResult struct {
 	Data   any    `json:"data,omitempty"`
 	Error  string `json:"error,omitempty"`
 }
+type sessionHistoryRequest struct {
+	RequestID string `json:"requestId"`
+	SessionID string `json:"sessionId"`
+	Cursor    int    `json:"cursor"`
+	Limit     int    `json:"limit"`
+}
+type sessionHistoryResult struct {
+	Type      string              `json:"type"`
+	RequestID string              `json:"requestId"`
+	SessionID string              `json:"sessionId"`
+	Cursor    int                 `json:"cursor"`
+	Events    []localSessionEvent `json:"events"`
+	Error     string              `json:"error,omitempty"`
+}
 
 type taskManager struct {
 	mu      sync.Mutex
@@ -470,6 +484,20 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 			}
 			if message.Type == "node.file_request" {
 				go tasks.runFile(ctx, connection, message, meta.SandboxRoot)
+			}
+			if message.Type == "node.session_history" {
+				go func() {
+					var request sessionHistoryRequest
+					result := sessionHistoryResult{Type: "node.session_history_result"}
+					if err := json.Unmarshal(message.Data, &request); err != nil {
+						result.Error = err.Error()
+					} else {
+						result.RequestID, result.SessionID, result.Cursor = request.RequestID, request.SessionID, request.Cursor
+						result.Events, result.Cursor, err = localSessions.read(request.SessionID, request.Cursor, request.Limit)
+						if err != nil { result.Error = err.Error() }
+					}
+					_ = connection.WriteJSON(result)
+				}()
 			}
 		}
 	}()
