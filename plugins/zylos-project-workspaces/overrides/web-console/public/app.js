@@ -1452,6 +1452,7 @@ function setupNodeControl(basePath, user) {
   const sessionTitle = document.getElementById('node-session-page-title');
   const sessionMeta = document.getElementById('node-session-page-meta');
   const sessionStatus = document.getElementById('node-session-page-status');
+  const connectionAlert = document.getElementById('node-session-connection-alert');
   if (!button || !modal || !close || !form || !result || !list || !detail || !sessionHeader) return;
   button.style.display = '';
   let refreshTimer = null;
@@ -1460,6 +1461,45 @@ function setupNodeControl(basePath, user) {
   let nodeSessionReady = Promise.resolve(null);
   let chatTimer = null;
   let chatLastId = 0;
+  let currentNode = null;
+  let confirmedNodeGoal = null;
+  const isHighRiskGoal = (message) => /(^|\s)(sudo|rm\s+-rf|kill|shutdown|reboot|chmod\s+777)(\s|$)/i.test(message) || /(删除|清理|修改系统|安装|卸载|写入配置|执行命令|提权)/.test(message);
+  const requestNodeConfirmation = (message) => {
+    if (!sessionChatLog) return;
+    const card = document.createElement('div'); card.className = 'node-risk-card';
+    const text = document.createElement('p'); text.textContent = t('nodeRiskConfirm');
+    const preview = document.createElement('pre'); preview.textContent = message;
+    const confirm = document.createElement('button'); confirm.type = 'button'; confirm.className = 'node-session-run'; confirm.textContent = t('nodeConfirm');
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'node-risk-cancel'; cancel.textContent = t('nodeCancel');
+    confirm.addEventListener('click', () => { confirmedNodeGoal = message; card.remove(); sessionChatForm?.requestSubmit(); });
+    cancel.addEventListener('click', () => card.remove());
+    card.append(text, preview, confirm, cancel); sessionChatLog.appendChild(card); sessionChatLog.scrollTop = sessionChatLog.scrollHeight;
+  };
+  const updateNodeConnection = (node) => {
+    currentNode = node;
+    if (!sessionStatus) return;
+    sessionStatus.className = `node-status node-status-${node.status}`;
+    sessionStatus.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
+    if (!connectionAlert) return;
+    if (node.status === 'offline') {
+      connectionAlert.hidden = false;
+      connectionAlert.textContent = '';
+      const text = document.createElement('span'); text.textContent = t('nodeNodeOffline');
+      const reconnect = document.createElement('button'); reconnect.type = 'button'; reconnect.className = 'node-reconnect'; reconnect.textContent = t('nodeReconnect'); reconnect.addEventListener('click', () => refreshNodeConnection());
+      connectionAlert.append(text, reconnect);
+    } else {
+      connectionAlert.hidden = true;
+      connectionAlert.textContent = '';
+    }
+  };
+  const refreshNodeConnection = async () => {
+    if (!sessionNodeId) return;
+    try {
+      const response = await fetch(`${basePath}/api/admin/nodes`); const data = await response.json();
+      const node = data.nodes?.find((item) => item.id === decodeURIComponent(sessionNodeId));
+      if (node) updateNodeConnection(node);
+    } catch { /* keep the last known state visible */ }
+  };
   const renderNodeChat = (messages) => {
     if (!sessionChatLog) return;
     sessionChatLog.textContent = '';
@@ -1531,8 +1571,7 @@ function setupNodeControl(basePath, user) {
       sessionPage.hidden = false;
       sessionTitle.textContent = node.name;
       sessionMeta.textContent = `${node.platform} · ${node.architecture} · ${node.agent_version}`;
-      sessionStatus.className = `node-status node-status-${node.status}`;
-      sessionStatus.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
+      updateNodeConnection(node);
       sessionContent.appendChild(detail);
       const sendButton = sessionChatForm?.querySelector('button[type="submit"]');
       if (sendButton) sendButton.disabled = true;
@@ -1541,6 +1580,7 @@ function setupNodeControl(basePath, user) {
         const message = document.createElement('div'); message.className = 'node-chat-message node-chat-error'; message.textContent = error.message; sessionChatLog?.appendChild(message);
         throw error;
       });
+      setInterval(refreshNodeConnection, 5000);
     }
     modal.classList.add('node-session-active');
     sessionHeader.hidden = false;
@@ -1636,6 +1676,8 @@ function setupNodeControl(basePath, user) {
     event.preventDefault();
     const message = sessionChatInput?.value.trim();
     if (!message) return;
+    if (isHighRiskGoal(message) && confirmedNodeGoal !== message) { requestNodeConfirmation(message); return; }
+    confirmedNodeGoal = null;
     sessionChatInput.disabled = true;
     try {
       await nodeSessionReady;

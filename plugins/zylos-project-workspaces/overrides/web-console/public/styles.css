@@ -845,6 +845,8 @@ header h1 {
 .node-session-page-header h1 { margin: 0; font-size: 1.25rem; }
 .node-session-page-header p { margin: .2rem 0 0; }
 .node-session-page-header .node-status { margin-left: auto; }
+.node-session-connection-alert { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .75rem; padding: .65rem .85rem; border: 1px solid rgba(229,107,111,.55); border-radius: .6rem; color: #ffd7d8; background: rgba(180,40,50,.18); font-size: .82rem; }
+.node-reconnect { padding: .35rem .65rem; border: 1px solid rgba(255,215,216,.45); border-radius: .4rem; color: #fff; background: transparent; cursor: pointer; }
 .node-session-page-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, .85fr); gap: 1rem; flex: 1; min-height: 0; padding-top: 1rem; }
 .node-session-conversation, .node-session-inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--border-color); border-radius: .8rem; background: rgba(19, 31, 43, .76); overflow: hidden; }
 .node-session-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; border-bottom: 1px solid var(--border-color); }
@@ -859,6 +861,11 @@ header h1 {
 .node-chat-user { margin-left: 15%; color: #071923; background: var(--accent); }
 .node-chat-assistant { margin-right: 8%; border: 1px solid var(--border-color); color: var(--text-primary); background: rgba(0, 0, 0, .22); }
 .node-chat-error { border: 1px solid #e56b6f; color: #ffd7d8; background: rgba(180, 40, 50, .2); }
+.node-risk-card { margin: 0 0 .75rem; padding: .8rem; border: 1px solid rgba(242,183,72,.65); border-radius: .65rem; color: #ffe9b0; background: rgba(140,95,20,.2); }
+.node-risk-card p { margin: 0 0 .5rem; }
+.node-risk-card pre { max-height: 7rem; margin: 0 0 .65rem; padding: .5rem; overflow: auto; white-space: pre-wrap; color: var(--text-primary); background: rgba(0,0,0,.2); border-radius: .35rem; }
+.node-risk-card button { margin-right: .45rem; }
+.node-risk-cancel { padding: .65rem .9rem; border: 1px solid var(--border-color); border-radius: .55rem; color: var(--text-primary); background: transparent; cursor: pointer; }
 .node-task-heading { border-top: 1px solid var(--border-color); }
 .node-session-empty { padding: 1.5rem; color: var(--text-secondary); text-align: center; }
 .node-session-entry { margin: 0 0 .75rem; padding: .75rem .85rem; border-radius: .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
