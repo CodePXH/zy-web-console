@@ -253,6 +253,7 @@ header h1 {
   transform: translateX(-50%);
   transition: transform .16s ease, opacity .16s ease, box-shadow .16s ease;
 }
+.scroll-bottom-button[hidden] { display: none !important; }
 
 .scroll-bottom-button:hover { transform: translateX(-50%) translateY(-2px); background: rgba(77, 217, 208, .78); box-shadow: 0 .5rem 1.2rem rgba(0, 0, 0, .34); }
 .scroll-bottom-button:active { transform: translateX(-50%) translateY(0); }
