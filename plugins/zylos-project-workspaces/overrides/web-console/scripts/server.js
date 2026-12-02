@@ -1019,6 +1019,8 @@ app.get('/api/conversations', (req, res) => {
         const response = db.prepare("SELECT id, timestamp, content FROM conversations WHERE channel = 'web-console' AND endpoint_id = ? AND direction = 'out' AND timestamp >= ? ORDER BY timestamp ASC LIMIT 1")
           .get(endpointFor(conversation), pending.created_at);
         if (!finished && response) {
+          const nodeClient = nodeClients.get(nodeSession.node_id);
+          if (nodeClient?.readyState === 1) nodeClient.send(JSON.stringify({ type: 'node.session_message', data: { sessionId: nodeSession.id, role: 'assistant', content: String(response.content || '').slice(0, 32 * 1024) } }));
           recordNodeSessionEvent({ sessionId: nodeSession.id, nodeId: nodeSession.node_id, eventType: 'task_result', taskId: pending.task_id, status: 'completed', details: { message_id: response.id, response_characters: String(response.content || '').length } });
           wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('active', Date.now(), nodeSession.id);
         }
@@ -1102,6 +1104,10 @@ app.post('/api/send', (req, res) => {
   if (nodeSession) {
     recordNodeSessionEvent({ sessionId: nodeSession.id, nodeId: nodeSession.node_id, eventType: 'task_requested', taskId, status: 'queued', details: { goal: String(req.body.message || '').slice(0, 4000), source: 'conversation' } });
     wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('running', Date.now(), nodeSession.id);
+    const nodeClient = nodeClients.get(nodeSession.node_id);
+    if (nodeClient?.readyState === 1) {
+      nodeClient.send(JSON.stringify({ type: 'node.session_message', data: { sessionId: nodeSession.id, role: 'user', content: String(req.body.message || '').slice(0, 32 * 1024) } }));
+    }
   }
   sendConsoleMessage({
     content: req.body.message || '',

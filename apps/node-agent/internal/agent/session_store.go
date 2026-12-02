@@ -21,6 +21,8 @@ type localSessionEvent struct {
 	EventID   string `json:"event_id"`
 	Sequence  int64  `json:"sequence"`
 	Type      string `json:"type"`
+	Role      string `json:"role,omitempty"`
+	Content   string `json:"content,omitempty"`
 	TaskID    string `json:"task_id,omitempty"`
 	Command   string `json:"command,omitempty"`
 	Status    string `json:"status,omitempty"`

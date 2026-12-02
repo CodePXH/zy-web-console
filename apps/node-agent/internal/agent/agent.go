@@ -499,6 +499,16 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 					_ = connection.WriteJSON(result)
 				}()
 			}
+			if message.Type == "node.session_message" {
+				var event struct {
+					SessionID string `json:"sessionId"`
+					Role      string `json:"role"`
+					Content   string `json:"content"`
+				}
+				if json.Unmarshal(message.Data, &event) == nil && localSessions != nil {
+					_ = localSessions.append(event.SessionID, localSessionEvent{Type: "message", Role: event.Role, Content: event.Content})
+				}
+			}
 		}
 	}()
 	for {
