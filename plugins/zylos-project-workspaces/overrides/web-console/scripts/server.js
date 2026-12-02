@@ -1367,7 +1367,7 @@ app.post('/api/admin/nodes/:id/commands', requireAdmin, (req, res) => {
   nodeControl.audit({ nodeId, actorUserId: task.actor_user_id, eventType: 'node_command_requested', details: { task_id: taskId, command, timeout_ms: timeoutMs } });
   recordNodeSessionEvent({ sessionId, nodeId, eventType: 'task_requested', taskId, status: 'running', details: { command } });
   if (sessionId) wcDb.prepare('UPDATE node_sessions SET status = ?, updated_at = ? WHERE id = ?').run('running', Date.now(), sessionId);
-  client.send(JSON.stringify({ type: 'node.command', taskId, data: { taskId, command, timeoutMs } }));
+  client.send(JSON.stringify({ type: 'node.command', taskId, data: { taskId, sessionId, command, timeoutMs } }));
   task.status = 'running';
   res.status(202).json({ task });
 });

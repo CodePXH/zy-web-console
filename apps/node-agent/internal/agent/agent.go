@@ -147,6 +147,10 @@ func run(parent context.Context, stdout, stderr io.Writer) error {
 	if err := os.MkdirAll(config.Root, 0700); err != nil {
 		return fmt.Errorf("sandbox root: %w", err)
 	}
+	localSessions, err := newLocalSessionStore()
+	if err != nil {
+		return err
+	}
 	// os.Interrupt is available on every supported target. Service wrappers can
 	// cancel their process and let the reconnect loop end with the process.
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt)
@@ -154,7 +158,7 @@ func run(parent context.Context, stdout, stderr io.Writer) error {
 	retry := time.Second
 	reconnectAttempts := 0
 	for ctx.Err() == nil {
-		err = connectOnce(ctx, *config, stdout, stderr, reconnectAttempts)
+		err = connectOnce(ctx, *config, stdout, stderr, reconnectAttempts, localSessions)
 		if ctx.Err() != nil {
 			break
 		}
@@ -177,7 +181,7 @@ func run(parent context.Context, stdout, stderr io.Writer) error {
 	return nil
 }
 
-func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer, reconnectAttempts int) error {
+func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer, reconnectAttempts int, localSessions *localSessionStore) error {
 	endpoint, err := socketURL(config.ServerURL)
 	if err != nil {
 		return err
@@ -205,7 +209,7 @@ func connectOnce(ctx context.Context, config Config, stdout, stderr io.Writer, r
 		return err
 	}
 	fmt.Fprintf(stdout, "Connected to Zylos Node Control as %s\n", config.NodeID)
-	return heartbeatLoop(ctx, connection, meta, interval)
+	return heartbeatLoop(ctx, connection, meta, interval, localSessions)
 }
 
 type incoming struct {
@@ -217,9 +221,10 @@ type incoming struct {
 }
 
 type commandRequest struct {
-	TaskID    string `json:"taskId"`
-	Command   string `json:"command"`
-	TimeoutMS int    `json:"timeoutMs"`
+	TaskID          string `json:"taskId"`
+	SessionID       string `json:"sessionId,omitempty"`
+	Command         string `json:"command"`
+	TimeoutMS       int    `json:"timeoutMs"`
 }
 type commandResult struct {
 	Type   string `json:"type"`
@@ -245,9 +250,10 @@ type fileResult struct {
 type taskManager struct {
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc
+	store   *localSessionStore
 }
 
-func newTaskManager() *taskManager { return &taskManager{cancels: make(map[string]context.CancelFunc)} }
+func newTaskManager(store *localSessionStore) *taskManager { return &taskManager{cancels: make(map[string]context.CancelFunc), store: store} }
 func (m *taskManager) cancel(taskID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -265,6 +271,9 @@ func (m *taskManager) run(parent context.Context, connection *websocket.Conn, me
 	}
 	if request.TimeoutMS <= 0 || request.TimeoutMS > 30_000 {
 		request.TimeoutMS = 30_000
+	}
+	if m.store != nil {
+		_ = m.store.append(request.SessionID, localSessionEvent{Type: "task_requested", TaskID: request.TaskID, Command: request.Command, Status: "running"})
 	}
 	ctx, cancel := context.WithTimeout(parent, time.Duration(request.TimeoutMS)*time.Millisecond)
 	m.mu.Lock()
@@ -284,6 +293,9 @@ func (m *taskManager) run(parent context.Context, connection *websocket.Conn, me
 		result.Output = result.Output[:32*1024]
 		result.Status = "failed"
 		result.Error = "command output exceeded 32 KiB"
+	}
+	if m.store != nil {
+		_ = m.store.append(request.SessionID, localSessionEvent{Type: "task_result", TaskID: request.TaskID, Command: request.Command, Status: result.Status, Output: result.Output, Error: result.Error})
 	}
 	_ = connection.WriteJSON(result)
 }
@@ -434,11 +446,11 @@ func waitForReady(connection *websocket.Conn) (time.Duration, error) {
 	}
 }
 
-func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadata, interval time.Duration) error {
+func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadata, interval time.Duration, localSessions *localSessionStore) error {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	readFailure := make(chan error, 1)
-	tasks := newTaskManager()
+	tasks := newTaskManager(localSessions)
 	go func() {
 		for {
 			var message incoming
