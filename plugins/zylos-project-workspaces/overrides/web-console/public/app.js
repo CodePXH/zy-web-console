@@ -11,6 +11,7 @@ class ZylosConsole {
     this.attachButton = document.getElementById('attach-button');
     this.fileInput = document.getElementById('file-input');
     this.attachmentTray = document.getElementById('attachment-tray');
+    this.scrollBottomButton = document.getElementById('scroll-bottom-button');
     this.statusDot = document.querySelector('.status-dot');
     this.statusText = document.querySelector('.status-text');
     this.modelInfoValue = document.querySelector('.model-info-value');
@@ -174,6 +175,8 @@ class ZylosConsole {
     this.messagesContainer.addEventListener('dragover', (e) => this.handleDragOver(e));
     this.messagesContainer.addEventListener('dragleave', () => this.messagesContainer.classList.remove('drag-over'));
     this.messagesContainer.addEventListener('drop', (e) => this.handleDrop(e));
+    this.messagesContainer.addEventListener('scroll', () => this.updateScrollBottomButton(), { passive: true });
+    this.scrollBottomButton?.addEventListener('click', () => this.scrollToBottom(true));
     document.addEventListener('paste', (e) => this.handlePaste(e));
     this.newProjectButton.addEventListener('click', () => this.createProject());
     this.sidebarToggle?.addEventListener('click', () => {
@@ -995,8 +998,15 @@ class ZylosConsole {
     if (empty) empty.remove();
   }
 
-  scrollToBottom() {
-    this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
+  updateScrollBottomButton() {
+    if (!this.scrollBottomButton || !this.messagesContainer) return;
+    const distance = this.messagesContainer.scrollHeight - this.messagesContainer.clientHeight - this.messagesContainer.scrollTop;
+    this.scrollBottomButton.hidden = distance < 96;
+  }
+
+  scrollToBottom(smooth = false) {
+    this.messagesContainer.scrollTo({ top: this.messagesContainer.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    if (!smooth) this.updateScrollBottomButton();
   }
 
   formatTime(timestamp) {

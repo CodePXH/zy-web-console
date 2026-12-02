@@ -215,6 +215,7 @@ header h1 {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 .messages {
@@ -232,6 +233,29 @@ header h1 {
   border-color: var(--accent);
   background-color: rgba(77, 217, 208, 0.05);
 }
+
+.scroll-bottom-button {
+  position: absolute;
+  right: 1.35rem;
+  bottom: 1rem;
+  z-index: 3;
+  width: 2.55rem;
+  height: 2.55rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(77, 217, 208, .65);
+  border-radius: 50%;
+  color: #071923;
+  background: var(--accent);
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .28);
+  cursor: pointer;
+  transition: transform .16s ease, opacity .16s ease, box-shadow .16s ease;
+}
+
+.scroll-bottom-button:hover { transform: translateY(-2px); box-shadow: 0 .5rem 1.2rem rgba(0, 0, 0, .34); }
+.scroll-bottom-button:active { transform: translateY(0); }
+.scroll-bottom-button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 
 .message {
   max-width: 80%;
@@ -984,6 +1008,7 @@ header h1 {
   .logout-btn { padding: .32rem; }
   .language-toggle { padding: .35rem .42rem; }
   .messages { padding: .75rem; gap: .75rem; }
+  .scroll-bottom-button { right: .8rem; bottom: .8rem; width: 2.35rem; height: 2.35rem; }
   #message-form { gap: .5rem; }
   #message-input { min-width: 0; font-size: 16px; }
   .attach-button { width: 44px; min-width: 44px; padding: 0; }
