@@ -1559,7 +1559,10 @@ function setupNodeControl(basePath, user) {
     sessionLog.scrollTop = sessionLog.scrollHeight;
   };
   const loadNodeSession = async (node) => {
-    if (!sessionNodeId || !sessionLog) return;
+    // The full-page entry can be opened without a query string by older tabs.
+    // The node object is authoritative, so do not skip session creation merely
+    // because the URL lost its `node` parameter.
+    if (!node?.id || !sessionLog) return;
     const created = await fetch(`${basePath}/api/admin/node-sessions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node_id: node.id }) });
     const createdData = await created.json();
     if (!created.ok) throw new Error(createdData.error || t('unavailable'));
@@ -1733,12 +1736,12 @@ function setupNodeControl(basePath, user) {
   });
   sessionTaskForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!sessionNodeId || !sessionLog) return;
+    if (!currentNode?.id || !sessionLog) return;
     const command = sessionCommand.value;
     const entry = document.createElement('div'); entry.className = 'node-session-entry node-session-entry-request'; entry.textContent = `${t('nodeTaskRequest')}: ${command}`; sessionLog.appendChild(entry);
     const responseEntry = document.createElement('pre'); responseEntry.className = 'node-session-entry node-session-entry-response'; responseEntry.textContent = t('nodeCommandRunning'); sessionLog.appendChild(responseEntry); sessionLog.scrollTop = sessionLog.scrollHeight;
     try {
-      const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(decodeURIComponent(sessionNodeId))}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command, session_id: nodeSession?.id }) });
+      const response = await fetch(`${basePath}/api/admin/nodes/${encodeURIComponent(currentNode.id)}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command, session_id: nodeSession?.id }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || t('unavailable'));
       let task = data.task;
       for (let attempt = 0; attempt < 40 && task && !['completed', 'failed', 'cancelled'].includes(task.status); attempt += 1) { await new Promise((resolve) => setTimeout(resolve, 500)); task = (await (await fetch(`${basePath}/api/admin/node-tasks/${encodeURIComponent(task.id)}`)).json()).task; }
