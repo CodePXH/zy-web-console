@@ -6,6 +6,13 @@ cd "$(dirname "$0")/.."
 mkdir -p dist
 VERSION="${VERSION:-dev}"
 
+# Keep a release reproducible: never mix archives or checksums from an older
+# version into the current release directory.
+rm -rf dist/packages
+find dist -maxdepth 1 -type d -name 'zylos-node-*' -exec rm -rf {} +
+find dist -maxdepth 1 -type f -name 'zylos-node-*' -delete
+rm -f dist/SHA256SUMS
+
 build() {
   local os="$1" arch="$2" suffix=""
   if [[ "$os" == "windows" ]]; then suffix='.exe'; fi
