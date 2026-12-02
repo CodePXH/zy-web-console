@@ -1457,6 +1457,7 @@ function setupNodeControl(basePath, user) {
   let refreshTimer = null;
   const sessionNodeId = new URLSearchParams(window.location.search).get('node') || window.location.pathname.match(/\/nodeControl\/session\/([^/]+)/)?.[1] || '';
   let nodeSession = null;
+  let nodeSessionReady = Promise.resolve(null);
   let chatTimer = null;
   let chatLastId = 0;
   const renderNodeChat = (messages) => {
@@ -1499,6 +1500,8 @@ function setupNodeControl(basePath, user) {
     const createdData = await created.json();
     if (!created.ok) throw new Error(createdData.error || t('unavailable'));
     nodeSession = createdData.session;
+    const sendButton = sessionChatForm?.querySelector('button[type="submit"]');
+    if (sendButton) sendButton.disabled = false;
     const history = await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}/events`);
     const historyData = await history.json();
     renderSessionEvents(historyData.events || []);
@@ -1531,9 +1534,12 @@ function setupNodeControl(basePath, user) {
       sessionStatus.className = `node-status node-status-${node.status}`;
       sessionStatus.textContent = t(`node${node.status[0].toUpperCase()}${node.status.slice(1)}`);
       sessionContent.appendChild(detail);
-      loadNodeSession(node).catch((error) => {
-        sessionLog.textContent = '';
-        const message = document.createElement('div'); message.className = 'node-session-empty'; message.textContent = error.message; sessionLog.appendChild(message);
+      const sendButton = sessionChatForm?.querySelector('button[type="submit"]');
+      if (sendButton) sendButton.disabled = true;
+      nodeSessionReady = loadNodeSession(node).catch((error) => {
+        if (sessionLog) { sessionLog.textContent = ''; const taskMessage = document.createElement('div'); taskMessage.className = 'node-session-empty'; taskMessage.textContent = error.message; sessionLog.appendChild(taskMessage); }
+        const message = document.createElement('div'); message.className = 'node-chat-message node-chat-error'; message.textContent = error.message; sessionChatLog?.appendChild(message);
+        throw error;
       });
     }
     modal.classList.add('node-session-active');
@@ -1629,9 +1635,11 @@ function setupNodeControl(basePath, user) {
   sessionChatForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const message = sessionChatInput?.value.trim();
-    if (!message || !nodeSession?.project_id || !nodeSession?.conversation_id) return;
+    if (!message) return;
     sessionChatInput.disabled = true;
     try {
+      await nodeSessionReady;
+      if (!nodeSession?.project_id || !nodeSession?.conversation_id) throw new Error(t('unavailable'));
       const response = await fetch(`${basePath}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, projectId: nodeSession.project_id, conversationId: nodeSession.conversation_id }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || t('unavailable'));
