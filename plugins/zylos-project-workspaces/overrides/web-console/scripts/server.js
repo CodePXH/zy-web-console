@@ -185,6 +185,7 @@ wcDb.exec(`
   CREATE INDEX IF NOT EXISTS idx_conversations_owner_updated ON conversations(owner_id, updated_at DESC);
 `);
 const projectColumns = wcDb.prepare("PRAGMA table_info(projects)").all().map((column) => column.name);
+if (!projectColumns.includes('node_id')) wcDb.exec('ALTER TABLE projects ADD COLUMN node_id TEXT');
 if (!projectColumns.includes('workspace_path')) wcDb.exec('ALTER TABLE projects ADD COLUMN workspace_path TEXT');
 if (!projectColumns.includes('runner_session')) wcDb.exec('ALTER TABLE projects ADD COLUMN runner_session TEXT');
 if (!projectColumns.includes('runner_status')) wcDb.exec("ALTER TABLE projects ADD COLUMN runner_status TEXT NOT NULL DEFAULT 'pending'");
@@ -228,6 +229,18 @@ wcDb.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_node_session_events_session_created ON node_session_events(session_id, created_at ASC);
 `);
+// Node projects are private implementation details of the node-control page,
+// not ordinary user projects. Backfill the marker for sessions created before
+// the node_id column existed so they disappear from the normal project list.
+wcDb.prepare(`UPDATE projects SET node_id = (
+  SELECT ns.node_id FROM node_sessions ns
+  WHERE ns.project_id = projects.id ORDER BY ns.updated_at DESC LIMIT 1
+) WHERE node_id IS NULL AND EXISTS (SELECT 1 FROM node_sessions ns WHERE ns.project_id = projects.id)`).run();
+// Do not resurrect sessions whose project was removed by an older console
+// version; the next node entry will create one clean persistent session.
+wcDb.prepare(`UPDATE node_sessions SET status = 'closed', closed_at = COALESCE(closed_at, ?)
+  WHERE status != 'closed' AND (project_id IS NULL OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = node_sessions.project_id)
+    OR conversation_id IS NULL OR NOT EXISTS (SELECT 1 FROM conversations c WHERE c.id = node_sessions.conversation_id))`).run(Date.now());
 const nodeSessionColumns = wcDb.prepare("PRAGMA table_info(node_sessions)").all().map((column) => column.name);
 if (!nodeSessionColumns.includes('goal')) wcDb.exec('ALTER TABLE node_sessions ADD COLUMN goal TEXT');
 if (!nodeSessionColumns.includes('risk_level')) wcDb.exec("ALTER TABLE node_sessions ADD COLUMN risk_level TEXT NOT NULL DEFAULT 'low'");
@@ -330,11 +343,19 @@ const nodeTasks = new Map();
 function createNodeSession({ userId, nodeId, projectId = null, conversationId = null }) {
   const node = nodeControl.list().find((item) => item.id === nodeId);
   if (!node) throw new Error('Node not found');
+  const existing = wcDb.prepare(`SELECT * FROM node_sessions
+    WHERE user_id = ? AND node_id = ? AND status != 'closed'
+    ORDER BY updated_at DESC LIMIT 1`).get(userId, nodeId);
+  if (existing) {
+    wcDb.prepare("UPDATE node_sessions SET status = 'active', closed_at = NULL, updated_at = ? WHERE id = ?").run(Date.now(), existing.id);
+    return wcDb.prepare('SELECT * FROM node_sessions WHERE id = ?').get(existing.id);
+  }
   if (!projectId || !conversationId) {
     const project = createProject(userId, `Node · ${node.name}`);
     const conversation = createConversation(userId, project.id, `Node · ${node.name}`);
     projectId = project.id;
     conversationId = conversation.id;
+    wcDb.prepare('UPDATE projects SET node_id = ? WHERE id = ? AND owner_id = ?').run(nodeId, projectId, userId);
   }
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -525,11 +546,11 @@ function startProjectRunner(project) {
   return { ...project, runner_session: session, runner_status: 'running' };
 }
 
-function createProject(userId, title = 'New project') {
-  const project = { id: crypto.randomUUID(), owner_id: userId, title: String(title).trim().slice(0, 80) || 'New project', created_at: Date.now(), updated_at: Date.now() };
+function createProject(userId, title = 'New project', nodeId = null) {
+  const project = { id: crypto.randomUUID(), owner_id: userId, title: String(title).trim().slice(0, 80) || 'New project', node_id: nodeId, created_at: Date.now(), updated_at: Date.now() };
   project.workspace_path = workspacePathForProject(project.owner_id, project.id);
-  wcDb.prepare('INSERT INTO projects (id, owner_id, title, workspace_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(project.id, project.owner_id, project.title, project.workspace_path, project.created_at, project.updated_at);
+  wcDb.prepare('INSERT INTO projects (id, owner_id, title, node_id, workspace_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(project.id, project.owner_id, project.title, project.node_id, project.workspace_path, project.created_at, project.updated_at);
   return startProjectRunner(project);
 }
 
@@ -1096,7 +1117,7 @@ app.get('/api/usage/me', (req, res) => {
 
 app.get('/api/projects', (req, res) => {
   const identity = getIdentity(req);
-  const projects = wcDb.prepare('SELECT * FROM projects WHERE owner_id = ? ORDER BY updated_at DESC').all(identity.user.id)
+  const projects = wcDb.prepare('SELECT * FROM projects WHERE owner_id = ? AND node_id IS NULL ORDER BY updated_at DESC').all(identity.user.id)
     .map(ensureProjectWorkspace)
     .map((project) => project.runner_status === 'running' ? startProjectRunner(project) : project);
   res.json(projects.map(({ id, title, created_at, updated_at }) => ({ id, title, created_at, updated_at })));

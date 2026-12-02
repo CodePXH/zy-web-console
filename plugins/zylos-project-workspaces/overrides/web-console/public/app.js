@@ -1578,7 +1578,10 @@ function setupNodeControl(basePath, user) {
   };
   const closeNodeSession = async () => {
     if (!nodeSession?.id) return;
-    try { await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'closed' }), keepalive: true }); } catch { /* navigation may already be underway */ }
+    // Leaving the node page is navigation, not session deletion. Keep the
+    // user+node session active so its project, conversation and task history
+    // are restored when the node is opened again.
+    try { await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'active' }), keepalive: true }); } catch { /* navigation may already be underway */ }
     nodeSession = null;
   };
   const openSession = (node) => {
