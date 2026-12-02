@@ -1709,6 +1709,10 @@ function setupNodeControl(basePath, user) {
     const message = sessionChatInput?.value.trim();
     if (!message) return;
     await nodeSessionReady;
+    if (!nodeSession && currentNode?.id) {
+      // Recover old tabs whose initial page bootstrap was skipped or interrupted.
+      await loadNodeSession(currentNode);
+    }
     let plan = null;
     if (nodeSession?.id && confirmedNodeGoal !== message) {
       try {
