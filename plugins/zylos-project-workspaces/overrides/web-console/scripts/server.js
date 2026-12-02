@@ -886,6 +886,11 @@ nodeWss.on('connection', (ws) => {
       if (!task || task.node_id !== nodeId) return reject('Unknown command task');
       task.status = message.status === 'completed' ? 'completed' : 'failed';
       task.output = String(message.output || '').slice(0, 32 * 1024);
+      // `system_info` is the authoritative runtime identity. Older nodes can
+      // keep a stale enrollment/heartbeat version, so reconcile it whenever
+      // the diagnostic command reports the actual agent binary version.
+      const reportedAgentVersion = /(?:^|\n)agent=([^\s\r\n]+)/i.exec(task.output)?.[1];
+      if (reportedAgentVersion) wcDb.prepare('UPDATE nodes SET agent_version = ?, last_seen_at = ? WHERE id = ?').run(reportedAgentVersion.slice(0, 40), Date.now(), nodeId);
       task.error = message.error ? String(message.error).slice(0, 300) : null;
       task.finished_at = Date.now();
       nodeControl.audit({ nodeId, eventType: 'node_command_result', details: { task_id: task.id, status: task.status, output_bytes: Buffer.byteLength(task.output), error: task.error } });
@@ -1047,6 +1052,7 @@ app.post('/api/upload', (req, res) => {
 app.post('/api/send', (req, res) => {
   const identity = getIdentity(req);
   const conversation = getConversation(identity.user.id, req.body.projectId, req.body.conversationId);
+  console.error('[node-session-debug] send', { user: identity.user.id, project: req.body.projectId, conversation: req.body.conversationId, found: Boolean(conversation) });
   if (!conversation) return res.status(404).json({ success: false, error: 'conversation_not_found' });
   const nodeSession = wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
     .get(identity.user.id, conversation.project_id, conversation.id);
@@ -1062,9 +1068,10 @@ app.post('/api/send', (req, res) => {
     userId: identity.user.id,
     conversation
   }).then(() => {
+    console.error('[node-session-debug] send-ok', { task: taskId, nodeSession: Boolean(nodeSession) });
     if (nodeSession) recordNodeSessionEvent({ sessionId: nodeSession.id, nodeId: nodeSession.node_id, eventType: 'task_dispatched', taskId, status: 'running', details: { conversation_id: conversation.id } });
     res.json({ success: true, message: 'Message sent to Claude', task_id: taskId });
-  }).catch((err) => jsonError(res, err));
+  }).catch((err) => { console.error('[node-session-debug] send-failed', err.stack || err.message); jsonError(res, err); });
 });
 
 app.get('/api/me', (req, res) => {
@@ -1216,14 +1223,17 @@ app.get('/api/admin/nodes', requireAdmin, (_req, res) => res.json({ nodes: nodeC
 app.post('/api/admin/node-sessions', requireAdmin, (req, res) => {
   try {
     const identity = getIdentity(req);
+    console.error('[node-session-debug] create', { user: identity.user.id, node: req.body?.node_id });
     const session = createNodeSession({
       userId: identity.user.id,
       nodeId: String(req.body?.node_id || ''),
       projectId: req.body?.project_id || null,
       conversationId: req.body?.conversation_id || null
     });
+    console.error('[node-session-debug] created', { id: session.id, project: session.project_id, conversation: session.conversation_id });
     res.status(201).json({ session });
   } catch (error) {
+    console.error('[node-session-debug] create-failed', error.stack || error.message);
     res.status(400).json({ error: error.message });
   }
 });
