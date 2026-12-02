@@ -1471,7 +1471,10 @@ function setupNodeControl(basePath, user) {
     const preview = document.createElement('pre'); preview.textContent = message;
     const confirm = document.createElement('button'); confirm.type = 'button'; confirm.className = 'node-session-run'; confirm.textContent = t('nodeConfirm');
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'node-risk-cancel'; cancel.textContent = t('nodeCancel');
-    confirm.addEventListener('click', () => { confirmedNodeGoal = message; card.remove(); sessionChatForm?.requestSubmit(); });
+    confirm.addEventListener('click', async () => {
+      if (nodeSession?.id) await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'active' }) });
+      confirmedNodeGoal = message; card.remove(); sessionChatForm?.requestSubmit();
+    });
     cancel.addEventListener('click', () => card.remove());
     card.append(text, preview, confirm, cancel); sessionChatLog.appendChild(card); sessionChatLog.scrollTop = sessionChatLog.scrollHeight;
   };
@@ -1549,6 +1552,11 @@ function setupNodeControl(basePath, user) {
     if (chatTimer) clearInterval(chatTimer);
     chatTimer = setInterval(() => loadNodeChat().catch(() => {}), 2500);
   };
+  const closeNodeSession = async () => {
+    if (!nodeSession?.id) return;
+    try { await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'closed' }), keepalive: true }); } catch { /* navigation may already be underway */ }
+    nodeSession = null;
+  };
   const openSession = (node) => {
     const target = `${basePath}/nodeControl?node=${encodeURIComponent(node.id)}`;
     const link = document.createElement('a');
@@ -1558,7 +1566,7 @@ function setupNodeControl(basePath, user) {
     link.click();
   };
   const showList = () => {
-    if (sessionNodeId) { window.location.assign(`${basePath}/nodeControl`); return; }
+    if (sessionNodeId) { closeNodeSession().finally(() => window.location.assign(`${basePath}/nodeControl`)); return; }
     modal.classList.remove('node-session-active');
     sessionHeader.hidden = true;
     detail.hidden = true;
@@ -1585,7 +1593,7 @@ function setupNodeControl(basePath, user) {
     modal.classList.add('node-session-active');
     sessionHeader.hidden = false;
     sessionHeader.textContent = '';
-    const sessionBack = document.createElement('button'); sessionBack.type = 'button'; sessionBack.className = 'node-back'; sessionBack.textContent = `← ${t('nodeBack')}`; sessionBack.addEventListener('click', () => { window.location.assign(`${basePath}/nodeControl`); });
+    const sessionBack = document.createElement('button'); sessionBack.type = 'button'; sessionBack.className = 'node-back'; sessionBack.textContent = `← ${t('nodeBack')}`; sessionBack.addEventListener('click', () => { closeNodeSession().finally(() => window.location.assign(`${basePath}/nodeControl`)); });
     const sessionTitle = document.createElement('div'); sessionTitle.className = 'node-session-title';
     const sessionName = document.createElement('strong'); sessionName.textContent = node.name;
     const sessionMeta = document.createElement('span'); sessionMeta.textContent = `${node.platform} · ${node.agent_version}`;
@@ -1666,17 +1674,20 @@ function setupNodeControl(basePath, user) {
     return data.nodes;
   };
   const closeModal = () => {
-    if (sessionNodeId) { window.location.assign(`${basePath}/nodeControl`); return; }
+    if (sessionNodeId) { closeNodeSession().finally(() => window.location.assign(`${basePath}/nodeControl`)); return; }
     modal.hidden = true;
     showList();
     if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   };
-  document.getElementById('node-session-page-back')?.addEventListener('click', () => { window.location.assign(`${basePath}/nodeControl`); });
+  document.getElementById('node-session-page-back')?.addEventListener('click', () => { closeNodeSession().finally(() => window.location.assign(`${basePath}/nodeControl`)); });
   sessionChatForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const message = sessionChatInput?.value.trim();
     if (!message) return;
-    if (isHighRiskGoal(message) && confirmedNodeGoal !== message) { requestNodeConfirmation(message); return; }
+    if (isHighRiskGoal(message) && confirmedNodeGoal !== message) {
+      if (nodeSession?.id) await fetch(`${basePath}/api/admin/node-sessions/${encodeURIComponent(nodeSession.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'waiting_confirmation' }) });
+      requestNodeConfirmation(message); return;
+    }
     confirmedNodeGoal = null;
     sessionChatInput.disabled = true;
     try {
