@@ -53,6 +53,27 @@ func (s *localSessionStore) read(sessionID string, cursor, limit int) ([]localSe
 	return result, end, nil
 }
 
+func (s *localSessionStore) summary(sessionID string, maxEvents int) (string, int, error) {
+	events, cursor, err := s.read(sessionID, 0, 5000)
+	if err != nil { return "", cursor, err }
+	if maxEvents <= 0 || maxEvents > 40 { maxEvents = 40 }
+	if len(events) > maxEvents { events = events[len(events)-maxEvents:] }
+	lines := make([]string, 0, len(events))
+	for _, event := range events {
+		switch event.Type {
+		case "message":
+			lines = append(lines, fmt.Sprintf("%s: %s", event.Role, strings.TrimSpace(event.Content)))
+		case "task_requested":
+			lines = append(lines, fmt.Sprintf("task requested: %s", event.Command))
+		case "task_result":
+			output := strings.TrimSpace(event.Output)
+			if len(output) > 500 { output = output[:500] + "…" }
+			lines = append(lines, fmt.Sprintf("task %s: %s %s", event.Status, event.Command, output))
+		}
+	}
+	return strings.Join(lines, "\n"), cursor, nil
+}
+
 func newLocalSessionStore() (*localSessionStore, error) {
 	dir, err := configDir()
 	if err != nil {

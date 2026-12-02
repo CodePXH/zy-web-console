@@ -352,6 +352,17 @@ function requestNodeHistory(nodeId, sessionId, cursor = 0, limit = 500) {
   });
 }
 
+function requestNodeContext(nodeId, sessionId) {
+  const client = nodeClients.get(nodeId);
+  if (!client || client.readyState !== 1) return Promise.reject(new Error('Node is offline'));
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { nodeHistoryRequests.delete(requestId); reject(new Error('Node context request timed out')); }, 10_000);
+    nodeHistoryRequests.set(requestId, { resolve, reject, timer });
+    client.send(JSON.stringify({ type: 'node.session_context', data: { requestId, sessionId, cursor: 0, limit: 0 } }));
+  });
+}
+
 function createNodeSession({ userId, nodeId, projectId = null, conversationId = null }) {
   const node = nodeControl.list().find((item) => item.id === nodeId);
   if (!node) throw new Error('Node not found');
@@ -1314,6 +1325,18 @@ app.get('/api/admin/node-sessions/:id/local-events', requireAdmin, async (req, r
     res.json(result);
   } catch (error) {
     res.status(409).json({ error: error.message, cursor });
+  }
+});
+
+app.get('/api/admin/node-sessions/:id/local-context', requireAdmin, async (req, res) => {
+  const identity = getIdentity(req);
+  const session = getNodeSession(identity.user.id, req.params.id);
+  if (!session) return res.status(404).json({ error: 'Node session not found' });
+  try {
+    const result = await requestNodeContext(session.node_id, session.id);
+    res.json({ session_id: session.id, summary: result.summary || '', cursor: result.cursor || 0 });
+  } catch (error) {
+    res.status(409).json({ error: error.message });
   }
 });
 

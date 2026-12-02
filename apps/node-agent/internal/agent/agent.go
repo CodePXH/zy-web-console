@@ -258,6 +258,7 @@ type sessionHistoryResult struct {
 	SessionID string              `json:"sessionId"`
 	Cursor    int                 `json:"cursor"`
 	Events    []localSessionEvent `json:"events"`
+	Summary   string              `json:"summary,omitempty"`
 	Error     string              `json:"error,omitempty"`
 }
 
@@ -485,7 +486,7 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 			if message.Type == "node.file_request" {
 				go tasks.runFile(ctx, connection, message, meta.SandboxRoot)
 			}
-			if message.Type == "node.session_history" {
+			if message.Type == "node.session_history" || message.Type == "node.session_context" {
 				go func() {
 					var request sessionHistoryRequest
 					result := sessionHistoryResult{Type: "node.session_history_result"}
@@ -494,6 +495,9 @@ func heartbeatLoop(ctx context.Context, connection *websocket.Conn, meta metadat
 					} else {
 						result.RequestID, result.SessionID, result.Cursor = request.RequestID, request.SessionID, request.Cursor
 						result.Events, result.Cursor, err = localSessions.read(request.SessionID, request.Cursor, request.Limit)
+						if message.Type == "node.session_context" {
+							result.Summary, result.Cursor, err = localSessions.summary(request.SessionID, 40)
+						}
 						if err != nil { result.Error = err.Error() }
 					}
 					_ = connection.WriteJSON(result)
