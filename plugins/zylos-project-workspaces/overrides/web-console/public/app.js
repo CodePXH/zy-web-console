@@ -1006,7 +1006,11 @@ class ZylosConsole {
 
   scrollToBottom(smooth = false) {
     this.messagesContainer.scrollTo({ top: this.messagesContainer.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-    if (!smooth) this.updateScrollBottomButton();
+    if (!smooth) {
+      this.updateScrollBottomButton();
+    } else {
+      window.setTimeout(() => this.updateScrollBottomButton(), 220);
+    }
   }
 
   formatTime(timestamp) {
