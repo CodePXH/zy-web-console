@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	agentVersion    = "0.1.3-p1.3-go"
+	agentVersion    = "0.1.5-p1-go"
 	protocolVersion = 3
 )
 

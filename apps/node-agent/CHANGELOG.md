@@ -1,5 +1,14 @@
 # Zylos Node Agent changelog
 
+## v0.1.5-p1.1 — 2026-12-02
+
+- Completes the P1 controlled diagnostics, sandbox file operations and MCP
+  compatibility release.
+- Corrects the embedded Agent version reported during enrollment and heartbeat.
+- Upgrade by replacing the binary and restarting the Agent; the existing
+  per-user configuration and node credential remain valid, so re-enrollment is
+  not required.
+
 ## v0.1.4-p1.4 — 2026-12-01
 
 - Adds MCP-compatible control-plane envelopes for the existing allowlisted
