@@ -873,6 +873,7 @@ header h1 {
 .node-session-page-header p { margin: .2rem 0 0; }
 .node-session-page-header .node-status { margin-left: auto; }
 .node-session-connection-alert { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .75rem; padding: .65rem .85rem; border: 1px solid rgba(229,107,111,.55); border-radius: .6rem; color: #ffd7d8; background: rgba(180,40,50,.18); font-size: .82rem; }
+.node-session-connection-alert[hidden] { display: none !important; }
 .node-reconnect { padding: .35rem .65rem; border: 1px solid rgba(255,215,216,.45); border-radius: .4rem; color: #fff; background: transparent; cursor: pointer; }
 .node-session-page-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, .85fr); gap: 1rem; flex: 1; min-height: 0; padding-top: 1rem; }
 .node-session-conversation, .node-session-inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--border-color); border-radius: .8rem; background: rgba(19, 31, 43, .76); overflow: hidden; }
