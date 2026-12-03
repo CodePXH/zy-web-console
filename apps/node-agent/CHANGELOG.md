@@ -52,3 +52,8 @@ First standalone Go release of Zylos Node Agent P0.
   then run `zylos-node run`.
 - Verify downloaded files with the published `SHA256SUMS` asset before running
   them. Do not run the Agent as root or Administrator.
+## v0.1.6-p1.5-local-session — 2026-12-03
+
+- Store node session messages and task events locally under the node config directory.
+- Add cursor-based local history and context-summary WebSocket protocols.
+- Sync the node session identifier with the cloud control plane without moving full history to the server.
