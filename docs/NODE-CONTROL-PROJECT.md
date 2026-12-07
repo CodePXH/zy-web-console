@@ -189,7 +189,7 @@ P0 只能注册和监控节点，不能执行命令、读写文件、上传产�
 
 1. ~~等待 `v0.1.6-p1.5-local-session` GitHub Actions 构建完成，下载 Linux amd64 包并替换测试节点 Agent。~~（已完成）
 2. 验证节点目录、消息/任务 JSONL、断线重连和 cursor 连续性（目录与 JSONL 已确认，断线/cursor 回归待补）。
-3. [x] 在云端规划前调用 `local-context`，只携带摘要和必要增量进入 Zylos 上下文；节点离线时降级为 `local_context_status=unavailable`，不阻塞计划生成。
+3. [x] 在云端规划前调用 `local-context`，只携带摘要和必要增量进入 Zylos 上下文；节点离线时降级为 `local_context_status=unavailable`，不阻塞计划生成（Linux 节点实测 `available`，cursor `10 → 12`）。
 4. 将规划结果、确认状态和任务结果继续写入节点本地日志，云端只保留索引、摘要和审计元数据。
 5. 增加节点离线时的“本地上下文不可用”状态和恢复后的补偿读取。
 
