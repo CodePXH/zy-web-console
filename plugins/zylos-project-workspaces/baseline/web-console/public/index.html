@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Zylos Console</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=5d16f42">
 </head>
 <body>
   <!-- Login Screen -->
@@ -14,24 +14,48 @@
         <img src="logo.png" alt="Zylos">
       </div>
       <h1>Zylos Console</h1>
-      <p>Enter password to continue</p>
+      <button class="language-toggle login-language-toggle" id="login-language-toggle" type="button" aria-label="Switch language">中文</button>
+      <p data-i18n="loginHint">Sign in to your private workspace</p>
       <form id="login-form">
-        <input type="password" id="login-password" placeholder="Password" autofocus>
-        <label class="remember-me"><input type="checkbox" id="login-remember" checked> Remember me</label>
-        <button type="submit">Login</button>
+        <input type="text" id="login-username" placeholder="Username" data-i18n-placeholder="username" autocomplete="username" autofocus>
+        <input type="password" id="login-password" placeholder="Password" data-i18n-placeholder="password" autocomplete="current-password">
+        <label class="remember-me"><input type="checkbox" id="login-remember" checked> <span data-i18n="remember">Remember me</span></label>
+        <button type="submit" data-i18n="login">Login</button>
         <div class="login-error" id="login-error"></div>
       </form>
     </div>
   </div>
 
   <!-- Chat Screen -->
-  <div class="container" id="chat-screen">
+  <div class="container" id="chat-screen" style="display:none">
+    <button class="sidebar-scrim" id="sidebar-scrim" type="button" aria-label="Close navigation" data-i18n-aria-label="closeNavigation"></button>
+    <aside class="sidebar" id="sidebar">
+      <button class="new-chat-btn" id="new-project-btn" data-i18n="newProject">+ New project</button>
+      <div class="project-list" id="project-list"></div>
+      <div class="sidebar-footer">
+        <span id="current-user"></span>
+        <button class="account-btn" id="guide-btn" style="display:none" data-i18n="skillsGuide">Skills &amp; guide</button>
+        <button class="account-btn" id="usage-btn" style="display:none" data-i18n="myUsage">My usage</button>
+        <button class="account-btn" id="change-password-btn" style="display:none" data-i18n="changePassword">Change password</button>
+        <button class="account-btn" id="dashboard-btn" style="display:none" data-i18n="dashboard">Operations dashboard</button>
+        <button class="account-btn" id="audit-btn" style="display:none" data-i18n="usageAudit">Usage audit</button>
+        <button class="account-btn" id="nodes-btn" style="display:none" data-i18n="nodes">Nodes</button>
+        <button class="account-btn" id="account-btn" style="display:none" data-i18n="manageAccounts">Manage accounts</button>
+      </div>
+    </aside>
     <header>
       <div class="header-brand">
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-i18n-aria-label="openNavigation" data-i18n-title="openNavigation">
+          <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
         <img src="logo.png" alt="Zylos" class="header-logo">
         <h1>Zylos Console</h1>
       </div>
       <div class="header-right">
+        <div class="model-info" id="model-info" title="Configured Codex model and reasoning effort" aria-label="Configured Codex model">
+          <span class="model-info-label" data-i18n="model">Model</span>
+          <span class="model-info-value">Loading…</span>
+        </div>
         <div class="status" id="status">
           <span class="status-dot"></span>
           <span class="status-text">Connecting...</span>
@@ -43,6 +67,7 @@
             <line x1="21" y1="12" x2="9" y2="12"></line>
           </svg>
         </button>
+        <button class="language-toggle" id="language-toggle" type="button" aria-label="Switch language">中文</button>
       </div>
     </header>
 
@@ -50,20 +75,26 @@
       <div class="messages" id="messages">
         <!-- Messages will be inserted here -->
       </div>
+      <button type="button" id="scroll-bottom-button" class="scroll-bottom-button" data-i18n-title="scrollToBottom" data-i18n-aria-label="scrollToBottom" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path>
+        </svg>
+      </button>
     </main>
 
     <footer class="input-area">
       <div class="attachment-tray" id="attachment-tray" hidden></div>
       <form id="message-form">
-        <button type="button" id="attach-button" class="icon-button" title="Attach file" aria-label="Attach file">
+        <button type="button" id="attach-button" class="icon-button attach-button" title="Attach images or files" aria-label="Attach images or files">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
           </svg>
+          <span class="attach-button-label">Attach</span>
         </button>
         <input type="file" id="file-input" multiple hidden>
         <textarea
           id="message-input"
-          placeholder="Type your message..."
+          placeholder="Type your message..." data-i18n-placeholder="messagePlaceholder"
           rows="1"
           autofocus
         ></textarea>
@@ -77,7 +108,121 @@
     </footer>
   </div>
 
+  <div class="modal-backdrop" id="account-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <div class="modal-header"><h2 id="account-modal-title" data-i18n="accountManagement">Account management</h2><button id="close-account-modal" class="modal-close" aria-label="Close">×</button></div>
+      <form id="create-user-form" class="create-user-form">
+        <input id="new-username" placeholder="Username" required>
+        <input id="new-password" type="password" placeholder="Password (at least 10 characters)" required>
+        <select id="new-role"><option value="user">User</option><option value="admin">Administrator</option></select>
+        <button type="submit">Create account</button>
+      </form>
+      <p class="modal-error" id="account-error"></p>
+      <div id="user-list" class="user-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="change-password-modal" hidden>
+    <div class="modal password-modal" role="dialog" aria-modal="true" aria-labelledby="change-password-modal-title">
+      <div class="modal-header"><h2 id="change-password-modal-title" data-i18n="changePasswordTitle">Change password</h2><button id="close-change-password-modal" class="modal-close" aria-label="Close">×</button></div>
+      <form id="change-password-form" class="password-change-form">
+        <input id="current-password" type="password" autocomplete="current-password" required data-i18n-placeholder="currentPassword" placeholder="Current password">
+        <input id="next-password" type="password" autocomplete="new-password" minlength="10" required data-i18n-placeholder="newPassword" placeholder="New password (at least 10 characters)">
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="10" required data-i18n-placeholder="confirmPassword" placeholder="Confirm new password">
+        <button type="submit" data-i18n="updatePassword">Update password</button>
+      </form>
+      <p class="modal-error" id="change-password-error"></p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="usage-modal" hidden>
+    <div class="modal usage-modal" role="dialog" aria-modal="true" aria-labelledby="usage-modal-title">
+      <div class="modal-header"><h2 id="usage-modal-title">My usage</h2><button id="close-usage-modal" class="modal-close" aria-label="Close">×</button></div>
+      <div id="usage-summary" class="usage-summary"></div>
+      <h3 class="usage-heading" data-i18n="recentActivity">Recent activity</h3>
+      <div id="usage-events" class="usage-events"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="guide-modal" hidden>
+    <div class="modal guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-header"><h2 id="guide-modal-title" data-i18n="skillsGuideTitle">Skills &amp; guide</h2><button id="close-guide-modal" class="modal-close" aria-label="Close">×</button></div>
+    <p class="guide-intro" data-i18n="guideIntro">Skills are used automatically when your request matches them. You can simply describe your goal in the chat; the examples below are ready to copy and adapt.</p>
+      <div id="guide-list" class="guide-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="audit-modal" hidden>
+    <div class="modal audit-modal" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title">
+    <div class="modal-header"><h2 id="audit-modal-title" data-i18n="usageAudit">User usage audit</h2><button id="close-audit-modal" class="modal-close" aria-label="Close">×</button></div>
+    <label class="audit-filter"><span data-i18n="user">User</span> <select id="audit-user-filter"><option value="">All users</option></select></label>
+      <div id="audit-user-summary" class="audit-user-summary"></div>
+      <h3 class="usage-heading" data-i18n="recentActivity">Recent activity</h3>
+      <div id="audit-events" class="usage-events"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="dashboard-modal" hidden>
+    <div class="modal dashboard-modal" role="dialog" aria-modal="true" aria-labelledby="dashboard-modal-title">
+      <div class="modal-header">
+        <div><h2 id="dashboard-modal-title" data-i18n="dashboard">Operations dashboard</h2><p class="dashboard-subtitle">Last 14 days · Token values are estimates</p></div>
+        <button id="close-dashboard-modal" class="modal-close" aria-label="Close">×</button>
+      </div>
+      <div id="dashboard-summary" class="dashboard-summary"></div>
+      <section class="dashboard-section">
+        <div class="dashboard-section-heading"><h3 data-i18n="tokenTrend">Token trend</h3><small class="dashboard-legend"><i></i><span id="dashboard-legend-label">Estimated tokens</span></small><span id="dashboard-period"></span></div>
+        <div id="dashboard-trend" class="dashboard-trend" aria-label="Estimated token usage trend"></div>
+      </section>
+      <section class="dashboard-section dashboard-grid">
+        <div class="dashboard-panel"><div class="dashboard-section-heading"><h3 data-i18n="userTokenRanking">User token ranking</h3><span data-i18n="estimatedTokens">estimated</span></div><div id="dashboard-users" class="dashboard-users"></div></div>
+        <div class="dashboard-panel"><div class="dashboard-section-heading"><h3 data-i18n="monitoringOverview">Monitoring overview</h3><span data-i18n="allTime">all time</span></div><div id="dashboard-monitoring" class="dashboard-monitoring"></div></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="nodes-modal" hidden>
+    <div class="modal nodes-modal node-workbench-modal" role="dialog" aria-modal="true" aria-labelledby="nodes-modal-title">
+      <div class="modal-header"><div><h2 id="nodes-modal-title" data-i18n="nodeControl">Node Control</h2><p class="dashboard-subtitle" data-i18n="nodeControlSubtitle">Manage nodes and open a dedicated control session</p></div><button id="close-nodes-modal" class="modal-close" aria-label="Close">×</button></div>
+      <div id="node-session-header" class="node-session-header" hidden></div>
+      <div id="node-detail" class="node-detail" hidden></div>
+      <form id="node-enrollment-form" class="node-enrollment-form">
+        <input id="node-enrollment-label" maxlength="80" data-i18n-placeholder="nodeName" placeholder="Node label (optional)">
+        <input id="node-enrollment-minutes" type="number" min="1" max="60" value="15" required data-i18n-aria-label="expiresMinutes" aria-label="Expires in minutes">
+        <button type="submit" data-i18n="createEnrollmentCode">Create enrollment code</button>
+      </form>
+      <div id="node-enrollment-result" class="node-enrollment-result" hidden></div>
+      <div id="nodes-list" class="nodes-list"></div>
+    </div>
+  </div>
+
+  <div id="node-session-page" class="node-session-page" hidden>
+    <div class="node-session-page-header">
+      <button id="node-session-page-back" class="node-back" type="button">← <span data-i18n="nodeBack">Back to nodes</span></button>
+      <div><h1 id="node-session-page-title" data-i18n="nodeSessionTitle">Node control session</h1><p id="node-session-page-meta" class="dashboard-subtitle"></p></div>
+      <span id="node-session-page-status" class="node-status"></span>
+    </div>
+    <div id="node-session-connection-alert" class="node-session-connection-alert" hidden></div>
+    <div class="node-session-page-grid">
+      <section class="node-session-conversation" aria-labelledby="node-session-task-title">
+        <div class="node-session-section-heading"><h2 id="node-session-task-title" data-i18n="nodeConversationTitle">Zylos conversation</h2><span data-i18n="nodeConversationHint">Conversation is bound to this node</span></div>
+        <div id="node-session-chat-log" class="node-session-chat-log"><div class="node-session-empty" data-i18n="nodeSessionReady">Session ready. Describe your goal to begin.</div></div>
+        <form id="node-session-chat-form" class="node-session-chat-form"><textarea id="node-session-chat-input" rows="2" data-i18n-placeholder="nodeConversationPlaceholder" placeholder="Describe what you want this node to do..."></textarea><button type="submit" class="node-session-run" data-i18n="nodeSendMessage">Send</button></form>
+        <div class="node-session-section-heading node-task-heading"><h2 data-i18n="nodeTaskConsole">Task console</h2><span data-i18n="nodeTaskConsoleHint">Run controlled tasks on this node</span></div>
+        <div id="node-session-conversation-log" class="node-session-conversation-log"><div class="node-session-empty" data-i18n="nodeSessionReady">Session ready. Choose a controlled task to begin.</div></div>
+        <form id="node-session-task-form" class="node-session-task-form">
+          <select id="node-session-command" aria-label="Task"><option value="system_info" data-i18n="nodeCommandSystemInfo">System info</option><option value="working_directory" data-i18n="nodeCommandWorkingDirectory">Working directory</option><option value="whoami" data-i18n="nodeCommandWhoami">Current user</option></select>
+          <button type="submit" class="node-session-run" data-i18n="nodeRunCommand">Run diagnostic</button>
+        </form>
+      </section>
+      <aside class="node-session-inspector">
+        <div class="node-session-section-heading"><h2 data-i18n="nodeDetails">Node details</h2><span data-i18n="nodeTaskHistory">Task history</span></div>
+        <div id="node-session-content" class="node-session-content"></div>
+      </aside>
+    </div>
+  </div>
+
   <script src="markdown-it.min.js"></script>
-  <script src="app.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js?v=node-local-history-20261202"></script>
 </body>
 </html>

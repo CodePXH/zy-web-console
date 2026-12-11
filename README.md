@@ -151,3 +151,9 @@ of truth.
 
 No runtime database, upload, session, environment, SSH, or API credential is
 included in this repository.
+
+## Restricted user development
+
+The `restricted` role separates user memory and conversation context and runs
+shell commands in a Linux namespace sandbox. See [Restricted users](docs/RESTRICTED-USERS.md)
+for configuration, boundaries, verification, and rollout requirements.

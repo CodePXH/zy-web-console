@@ -223,7 +223,7 @@ export class UserStore {
   create({ username, password, role = 'user' }) {
     const safeUsername = UserStore.validateUsername(username);
     const safePassword = UserStore.validatePassword(password);
-    if (!['admin', 'user'].includes(role)) throw new Error('Invalid role');
+    if (!['admin', 'user', 'restricted'].includes(role)) throw new Error('Invalid role');
     const { salt, hash } = hashPassword(safePassword);
     const user = { id: crypto.randomUUID(), username: safeUsername, role, created_at: Date.now() };
     try {

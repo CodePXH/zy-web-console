@@ -18,12 +18,13 @@ const mappings = [
   ['web-console/public/index.html', path.join(skillsRoot, 'web-console/public/index.html')],
   ['web-console/public/styles.css', path.join(skillsRoot, 'web-console/public/styles.css')],
   ['web-console/scripts/server.js', path.join(skillsRoot, 'web-console/scripts/server.js')],
-  ['web-console/scripts/db.js', path.join(skillsRoot, 'web-console/scripts/db.js')],
-  ['comm-bridge/scripts/c4-dispatcher.js', path.join(skillsRoot, 'comm-bridge/scripts/c4-dispatcher.js')]
+  ['web-console/scripts/db.js', path.join(skillsRoot, 'web-console/scripts/db.js')]
 ];
 // Files wholly owned by this plugin have no upstream baseline. They are copied
 // verbatim, unlike compatibility overlays which use a three-way merge.
 const ownedFiles = [
+  ['web-console/scripts/restricted-engine.js', path.join(skillsRoot, 'web-console/scripts/restricted-engine.js')],
+  ['web-console/scripts/restricted-shell.py', path.join(skillsRoot, 'web-console/scripts/restricted-shell.py')],
   ['web-console/public/i18n.js', path.join(skillsRoot, 'web-console/public/i18n.js')]
 ];
 const args = process.argv.slice(2);
@@ -63,7 +64,7 @@ for (const [relative, target] of mappings) {
   try {
     merged = execFileSync('git', ['merge-file', '-p', target, baseline, custom], { encoding: 'utf8' });
   } catch (error) {
-    if (error.status === 1) {
+    if (Number.isInteger(error.status) && error.status >= 1 && error.status <= 127) {
       console.error(`conflict ${relative}`);
       conflicts += 1;
       continue;

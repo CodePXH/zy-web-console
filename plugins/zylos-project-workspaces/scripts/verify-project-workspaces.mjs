@@ -35,7 +35,12 @@ check(serverSource.includes("attachment.path === path.join(MEDIA_DIR, basename)"
 check(serverSource.includes('workspacePathForProject(project.owner_id, project.id)'), 'project workspace ownership binding is missing');
 check(serverSource.includes("UPDATE projects SET title = ?, updated_at = ? WHERE id = ? AND owner_id = ?"), 'project rename is not owner-scoped');
 check(serverSource.includes('return `wcp-${project.id}-${conversation.owner_id}-${conversation.id}`'), 'project reply endpoint is not bound to project, owner, and conversation');
-check(dispatcherSource.includes('function tmuxSessionForItem(item)'), 'project endpoint dispatcher mapping is missing');
+// Modern Core owns session-group routing; do not require/reinstall the retired
+// monolithic tmux dispatcher. This is compatibility detection, not an assertion
+// that unrestricted users are isolated by the Core router.
+const modernRouter = dispatcherSource.includes("from './router/factory.js'")
+  && fs.existsSync(path.join(bridgeRoot, 'scripts', 'router', 'factory.js'));
+check(modernRouter || dispatcherSource.includes('function tmuxSessionForItem(item)'), 'unrecognized Core dispatcher');
 check(utilsSource.includes('process.execPath'), 'generated reply path does not use an absolute Node executable');
 
 if (!fs.existsSync(databasePath)) {
@@ -70,4 +75,5 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log('Project-workspace verification passed.');
+console.log('Project-workspace ownership verification passed.');
+if (modernRouter) console.log('Core session-group router preserved; unrestricted context isolation is outside this check.');
