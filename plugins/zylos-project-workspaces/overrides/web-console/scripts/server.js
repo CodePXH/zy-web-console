@@ -188,8 +188,8 @@ function validClient(client) {
 function statusForUser(user) {
   if (user?.role !== 'restricted') return readStatus();
   const status = restrictedEngine.status(user.id);
-  return { state: status.busy ? 'busy' : status.ready ? 'idle' : 'offline',
-    modelInfo: { model: ENV.RESTRICTED_MODEL || process.env.RESTRICTED_MODEL || 'Not configured' },
+  return { state: status.busy ? 'busy' : status.ready ? 'idle' : 'unavailable',
+    modelInfo: { model: ENV.RESTRICTED_MODEL || process.env.RESTRICTED_MODEL || null },
     restricted: true, ready: status.ready };
 }
 

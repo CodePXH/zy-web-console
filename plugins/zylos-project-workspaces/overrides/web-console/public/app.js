@@ -526,10 +526,18 @@ class ZylosConsole {
     this.agentState = status.state || 'unknown';
     const { model, reasoningEffort } = status.modelInfo || {};
     if (this.modelInfoValue) {
-      this.modelInfoValue.textContent = model ? `${model} · ${reasoningEffort || t('defaultReasoning')}` : t('unavailable');
+      this.modelInfoValue.textContent = status.restricted
+        ? (model || t('modelNotConfigured'))
+        : model ? `${model} · ${reasoningEffort || t('defaultReasoning')}` : t('unavailable');
+      this.modelInfoValue.title = status.restricted ? t('restrictedModelManaged') : '';
     }
 
+    this.statusText.title = status.restricted && !status.ready ? t('restrictedSetupRequired') : '';
     switch (status.state) {
+      case 'unavailable':
+        this.statusDot.classList.add('busy');
+        this.statusText.textContent = status.restricted ? t('restrictedNotReady') : t('unavailable');
+        break;
       case 'busy':
         this.statusDot.classList.add('busy');
         this.statusText.textContent = t('busy');

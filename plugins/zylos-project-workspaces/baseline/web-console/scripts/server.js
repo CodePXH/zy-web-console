@@ -31,6 +31,7 @@ import {
   splitContentAndAttachments,
   uploadKind
 } from './attachment-utils.js';
+import { RestrictedEngine } from './restricted-engine.js';
 import { openDb, SessionStore, PersistentUploadRegistry, UserStore, UsageAuditStore, NodeControlStore } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -158,6 +159,40 @@ const ENV = readEnv();
 const wcDb = openDb();
 const sessionStore = new SessionStore(wcDb);
 const userStore = new UserStore(wcDb);
+const restrictedEngine = new RestrictedEngine({
+  rootDir: path.join(ZYLOS_DIR, 'web-console', 'restricted'),
+  allowLoopbackHttp: (ENV.RESTRICTED_ALLOW_LOOPBACK_HTTP || process.env.RESTRICTED_ALLOW_LOOPBACK_HTTP) === 'true',
+  apiKey: ENV.RESTRICTED_API_KEY || process.env.RESTRICTED_API_KEY,
+  baseUrl: ENV.RESTRICTED_BASE_URL || process.env.RESTRICTED_BASE_URL,
+  model: ENV.RESTRICTED_MODEL || process.env.RESTRICTED_MODEL,
+  getUser: (id) => userStore.get(id),
+  getConversation: ({ userId, projectId, conversationId }) => getConversation(userId, projectId, conversationId),
+  onMessage: (scope, message) => {
+    broadcast('messages', [message], (client) => validClient(client)
+      && client.identity.user.role === 'restricted'
+      && client.identity.user.id === scope.userId
+      && client.conversation?.id === scope.conversationId
+      && client.conversation?.project_id === scope.projectId);
+  }
+});
+function restrictedScope(userId, conversation) {
+  return { userId, projectId: conversation.project_id, conversationId: conversation.id };
+}
+function validClient(client) {
+  const session = sessionStore.get(client.identity.sessionId);
+  const user = session?.user_id && userStore.get(session.user_id);
+  if (!user || user.id !== client.identity.user.id) return false;
+  client.identity.user = user;
+  return true;
+}
+function statusForUser(user) {
+  if (user?.role !== 'restricted') return readStatus();
+  const status = restrictedEngine.status(user.id);
+  return { state: status.busy ? 'busy' : status.ready ? 'idle' : 'offline',
+    modelInfo: { model: ENV.RESTRICTED_MODEL || process.env.RESTRICTED_MODEL || 'Not configured' },
+    restricted: true, ready: status.ready };
+}
+
 const uploadRegistry = new PersistentUploadRegistry(wcDb);
 const usageAudit = new UsageAuditStore(wcDb);
 const nodeControl = new NodeControlStore(wcDb);
@@ -503,6 +538,7 @@ function cleanMessageForDisplay(msg, conversation = null) {
  * Get new messages since given ID
  */
 function endpointFor(conversation) {
+  if (userStore.get(conversation.owner_id)?.role === 'restricted') return `restricted-${conversation.owner_id}-${conversation.id}`;
   const project = wcDb.prepare('SELECT id, runner_status FROM projects WHERE id = ? AND owner_id = ?').get(conversation.project_id, conversation.owner_id);
   if (project?.runner_status === 'running') return `wcp-${project.id}-${conversation.owner_id}-${conversation.id}`;
   return `wc-${conversation.owner_id}-${conversation.id}`;
@@ -528,6 +564,9 @@ function workspacePathForProject(ownerId, projectId) {
 }
 
 function ensureProjectWorkspace(project) {
+  if (userStore.get(project.owner_id)?.role === 'restricted') {
+    return project;
+  }
   const workspacePath = project.workspace_path || workspacePathForProject(project.owner_id, project.id);
   const root = path.resolve(PROJECT_WORKSPACE_ROOT);
   const resolved = path.resolve(workspacePath);
@@ -545,6 +584,12 @@ function projectRunnerSession(project) {
 }
 
 function startProjectRunner(project) {
+  const owner = userStore.get(project.owner_id);
+  if (!owner) throw new Error('Project owner is unavailable');
+  if (owner.role === 'restricted') {
+    wcDb.prepare("UPDATE projects SET runner_session = NULL, runner_status = 'restricted' WHERE id = ? AND owner_id = ?").run(project.id, owner.id);
+    return { ...project, runner_session: null, runner_status: 'restricted' };
+  }
   const session = project.runner_session || projectRunnerSession(project);
   const workspacePath = ensureProjectWorkspace(project).workspace_path;
   const exists = spawnSync('tmux', ['has-session', '-t', session], { stdio: 'ignore' }).status === 0;
@@ -713,6 +758,31 @@ async function sendConsoleMessage({ content, attachmentIds, sessionId, userId, c
     }
   }
 
+  const actor = userStore.get(userId);
+  if (!actor || sessionStore.get(sessionId)?.user_id !== userId) {
+    const err = new Error('Authentication required'); err.status = 401; throw err;
+  }
+  if (actor.role === 'restricted') {
+    const scope = restrictedScope(userId, conversation);
+    const attachments = attachmentEntries.map((entry) => {
+      const safePath = resolveAllowedPathSync(entry.path, [MEDIA_DIR]);
+      if (!safePath) throw new Error('Invalid attachment path');
+      const fd = fs.openSync(safePath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+      try {
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile() || stat.size > MAX_UPLOAD_BYTES) throw new Error('Invalid attachment');
+        return { id: entry.id, name: entry.name, data: fs.readFileSync(fd) };
+      } finally { fs.closeSync(fd); }
+    });
+    await restrictedEngine.start({ ...scope, content, attachments });
+    if (ids.length) uploadRegistry.consumeMany(ids, sessionId, userId, conversation.id);
+    wcDb.prepare('UPDATE conversations SET updated_at = ? WHERE id = ? AND owner_id = ?')
+      .run(Date.now(), conversation.id, userId);
+    if (conversation.title === 'New conversation') wcDb.prepare('UPDATE conversations SET title = ? WHERE id = ? AND owner_id = ?')
+      .run(titleFromFirstMessage(content), conversation.id, userId);
+    usageAudit.log({ userId, eventType: 'message_sent', projectId: conversation.project_id, conversationId: conversation.id });
+    return;
+  }
   const combined = buildSendContent(content, attachmentEntries);
   if (ids.length > 0) {
     attachmentEntries = uploadRegistry.consumeMany(ids, sessionId, userId, conversation.id);
@@ -783,7 +853,12 @@ function checkUpdates() {
   const currentStatus = readStatus();
   if (!lastStatus || currentStatus.state !== lastStatus.state || currentStatus.modelInfo?.model !== lastStatus.modelInfo?.model || currentStatus.modelInfo?.reasoningEffort !== lastStatus.modelInfo?.reasoningEffort) {
     lastStatus = currentStatus;
-    broadcast('status', currentStatus);
+    broadcast('status', currentStatus, (client) => validClient(client) && client.identity.user.role !== 'restricted');
+  }
+
+  for (const client of clients) {
+    if (!validClient(client)) { client.ws.close(4001, 'Authentication required'); continue; }
+    if (client.identity.user.role === 'restricted') broadcast('status', statusForUser(client.identity.user), (candidate) => candidate === client);
   }
 
   // Check for new messages
@@ -795,6 +870,7 @@ function checkUpdates() {
   if (newMessages.length > 0) {
     lastMessageId = Math.max(...newMessages.map(m => m.id));
     for (const client of clients) {
+      if (!validClient(client) || client.identity.user.role === 'restricted') continue;
       const scoped = newMessages
         .filter((message) => message.endpoint_id === client.endpoint)
         .map((message) => cleanMessageForDisplay(message, client.conversation));
@@ -831,12 +907,13 @@ wss.on('connection', (ws, req) => {
   console.log(`WebSocket client connected (${clients.size} total)`);
 
   // Send current status immediately
-  const status = readStatus();
+  const status = statusForUser(identity.user);
   ws.send(JSON.stringify({ type: 'status', data: status }));
 
   // Handle client messages
   ws.on('message', async (data) => {
     try {
+      if (!validClient(client)) { ws.close(4001, 'Authentication required'); return; }
       const msg = JSON.parse(data);
 
       if (msg.type === 'send') {
@@ -1002,18 +1079,19 @@ server.on('upgrade', (req, socket, head) => {
  * Get Claude status (HTTP fallback)
  */
 app.get('/api/status', (req, res) => {
-  res.json(readStatus());
+  res.json(statusForUser(getIdentity(req).user));
 });
 
 /**
  * Get conversation history
  */
-app.get('/api/conversations', (req, res) => {
+app.get('/api/conversations', async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 50;
     const identity = getIdentity(req);
     const conversation = getConversation(identity.user.id, req.query.project_id, req.query.conversation_id);
     if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+    if (identity.user.role === 'restricted') return res.json(await restrictedEngine.history(restrictedScope(identity.user.id, conversation), { limit }));
 
     // channel is caller-controlled; 'void' is the internal record-only
     // channel (#689) and must never reach a display surface.
@@ -1026,7 +1104,7 @@ app.get('/api/conversations', (req, res) => {
     `);
 
     const conversations = stmt.all(endpointFor(conversation), limit).map((message) => cleanMessageForDisplay(message, conversation));
-    const nodeSession = wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
+    const nodeSession = identity.user.role === 'restricted' ? null : wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
       .get(identity.user.id, conversation.project_id, conversation.id);
     if (nodeSession) {
       const pending = wcDb.prepare("SELECT * FROM node_session_events WHERE session_id = ? AND event_type = 'task_dispatched' ORDER BY created_at DESC, id DESC LIMIT 1").get(nodeSession.id);
@@ -1114,7 +1192,7 @@ app.post('/api/send', (req, res) => {
   const conversation = getConversation(identity.user.id, req.body.projectId, req.body.conversationId);
   console.error('[node-session-debug] send', { user: identity.user.id, project: req.body.projectId, conversation: req.body.conversationId, found: Boolean(conversation) });
   if (!conversation) return res.status(404).json({ success: false, error: 'conversation_not_found' });
-  const nodeSession = wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
+  const nodeSession = identity.user.role === 'restricted' ? null : wcDb.prepare("SELECT * FROM node_sessions WHERE user_id = ? AND project_id = ? AND conversation_id = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1")
     .get(identity.user.id, conversation.project_id, conversation.id);
   const taskId = nodeSession ? crypto.randomUUID() : null;
   if (nodeSession) {
@@ -1146,6 +1224,7 @@ app.get('/api/me', (req, res) => {
 app.get('/api/capabilities', (req, res) => {
   const identity = getIdentity(req);
   const capabilities = USER_CAPABILITIES
+    .filter((capability) => identity.user.role !== 'restricted' || ['projects', 'attachments', 'usage'].includes(capability.id))
     .filter((capability) => !capability.adminOnly || identity.user.role === 'admin')
     .filter((capability) => !capability.skillPath || fs.existsSync(capability.skillPath))
     .map(({ skillPath: _skillPath, adminOnly: _adminOnly, ...capability }) => capability);
@@ -1622,6 +1701,7 @@ app.get('/api/media/:messageId', (req, res) => {
     if (!Number.isSafeInteger(messageId)) return res.sendStatus(404);
 
     const identity = getIdentity(req);
+    if (identity.user.role === 'restricted') return res.sendStatus(404);
     const conversation = getConversation(identity.user.id, req.query.project_id, req.query.conversation_id);
     if (!conversation) return res.sendStatus(404);
     const result = getMediaRow(messageId, endpointFor(conversation));
@@ -1699,12 +1779,13 @@ app.get('/api/inbound-media/:filename', (req, res) => {
 /**
  * Poll for new messages since given ID (HTTP fallback)
  */
-app.get('/api/poll', (req, res) => {
+app.get('/api/poll', async (req, res) => {
   try {
     const sinceId = parseInt(req.query.since_id) || 0;
     const identity = getIdentity(req);
     const conversation = getConversation(identity.user.id, req.query.project_id, req.query.conversation_id);
     if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+    if (identity.user.role === 'restricted') return res.json(await restrictedEngine.history(restrictedScope(identity.user.id, conversation), { since: sinceId }));
     res.json(getNewMessages(sinceId, endpointFor(conversation), conversation));
   } catch (err) {
     res.status(500).json({ error: err.message });

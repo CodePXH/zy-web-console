@@ -150,7 +150,9 @@ for (const configured of [true, false]) test(configured ? 'restricted console ke
   assert.equal(aProjects.some(p => p.id === a.project.id), true);
   assert.equal(aProjects.some(p => p.id === b.project.id), false);
   if (!configured) {
-    assert.equal((await api('/api/status', a.cookie)).data.ready, false);
+    const status = (await api('/api/status', a.cookie)).data;
+    assert.equal(status.ready, false);
+    assert.equal(status.state, 'unavailable');
     const rejected = await send(a, a.conversation, 'MUST-NOT-REACH-SHARED-AGENT');
     assert.equal(rejected.status, 503);
     assert.deepEqual((await history(a)).data, []);
