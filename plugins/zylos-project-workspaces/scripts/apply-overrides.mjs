@@ -23,6 +23,7 @@ const mappings = [
 // Files wholly owned by this plugin have no upstream baseline. They are copied
 // verbatim, unlike compatibility overlays which use a three-way merge.
 const ownedFiles = [
+  ['web-console/scripts/session-group.js', path.join(skillsRoot, 'web-console/scripts/session-group.js')],
   ['web-console/scripts/restricted-engine.js', path.join(skillsRoot, 'web-console/scripts/restricted-engine.js')],
   ['web-console/scripts/restricted-shell.py', path.join(skillsRoot, 'web-console/scripts/restricted-shell.py')],
   ['web-console/public/i18n.js', path.join(skillsRoot, 'web-console/public/i18n.js')]

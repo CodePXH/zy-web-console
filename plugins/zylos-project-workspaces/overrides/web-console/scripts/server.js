@@ -31,6 +31,7 @@ import {
   splitContentAndAttachments,
   uploadKind
 } from './attachment-utils.js';
+import { groupForEndpoint } from './session-group.js';
 import { RestrictedEngine } from './restricted-engine.js';
 import { openDb, SessionStore, PersistentUploadRegistry, UserStore, UsageAuditStore, NodeControlStore } from './db.js';
 
@@ -463,6 +464,16 @@ function revokeUserClients(userId) {
 let lastStatus = null;
 let lastMessageId = 0;
 
+function availableCodexModels() {
+  try {
+    const cache = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.codex', 'models_cache.json'), 'utf8'));
+    return (Array.isArray(cache.models) ? cache.models : [])
+      .filter(item => item.visibility === 'list' && typeof item.slug === 'string')
+      .map(item => ({ id: item.slug, name: item.display_name || item.slug,
+        efforts: (item.supported_reasoning_levels || []).map(level => level.effort).filter(effort => ['low', 'medium', 'high'].includes(effort)) }));
+  } catch { return []; }
+}
+
 function readModelInfo() {
   try {
     const config = fs.readFileSync(CODEX_CONFIG_FILE, 'utf8');
@@ -546,6 +557,37 @@ function endpointFor(conversation) {
 
 function getConversation(userId, projectId, conversationId) {
   return wcDb.prepare('SELECT * FROM conversations WHERE id = ? AND owner_id = ? AND project_id = ?').get(conversationId, userId, projectId) || null;
+}
+
+function ensureConversationGroup(conversation) {
+  if (userStore.get(conversation.owner_id)?.role === 'restricted') return;
+  const binding = db.prepare('SELECT namespace FROM channel_namespaces WHERE component_name = ?').get('project-console');
+  if (!binding) throw new Error('Project console session namespace is unavailable');
+  const group = `${binding.namespace}:${groupForEndpoint(endpointFor(conversation))}`;
+  db.prepare('INSERT OR IGNORE INTO group_heads (session_group, head_id) VALUES (?, 0)').run(group);
+}
+
+function conversationModelConfig(conversation, action, model, effort, kind = 'model') {
+  ensureConversationGroup(conversation);
+  const args = [path.join(C4_SCRIPT_DIR, kind === 'runtime' ? 'c4-runtime-config.js' : 'c4-model-config.js'), action,
+    '--channel', 'project-console', '--session-group', groupForEndpoint(endpointFor(conversation)),
+    '--json'];
+  if (kind === 'model') args.push('--runtime', 'codex');
+  if (action === 'set') args.push('--model', model, '--effort', effort, '--yes');
+  if (action === 'reset') args.push('--yes');
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { stdio: 'pipe' });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk; });
+    child.on('error', reject);
+    child.on('close', () => {
+      try {
+        const result = JSON.parse(output.trim());
+        if (!result.ok) throw new Error(result.error?.message || 'Model configuration failed');
+        resolve(result.data);
+      } catch (error) { reject(error); }
+    });
+  });
 }
 
 function createConversation(userId, projectId, title = 'New conversation') {
@@ -1290,6 +1332,42 @@ app.post('/api/conversations', (req, res) => {
   const conversation = createConversation(identity.user.id, project.id, req.body.title);
   usageAudit.log({ userId: identity.user.id, eventType: 'conversation_created', projectId: project.id, conversationId: conversation.id });
   res.status(201).json(conversation);
+});
+
+app.get('/api/models', (req, res) => {
+  const identity = getIdentity(req);
+  if (identity.user.role === 'restricted') return res.status(403).json({ error: 'Model is administrator managed' });
+  res.json(availableCodexModels());
+});
+
+app.get('/api/conversations/:id/model', async (req, res) => {
+  const identity = getIdentity(req);
+  const conversation = getConversation(identity.user.id, req.query.project_id, req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  if (identity.user.role === 'restricted') return res.status(403).json({ error: 'Model is administrator managed' });
+  try { res.json(await conversationModelConfig(conversation, 'get')); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
+
+app.put('/api/conversations/:id/model', async (req, res) => {
+  const identity = getIdentity(req);
+  const conversation = getConversation(identity.user.id, req.body.projectId, req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  if (identity.user.role === 'restricted') return res.status(403).json({ error: 'Model is administrator managed' });
+  const reset = req.body.inherit === true;
+  const model = typeof req.body.model === 'string' ? req.body.model.trim() : '';
+  const effort = typeof req.body.effort === 'string' ? req.body.effort.trim() : '';
+  const selected = availableCodexModels().find(item => item.id === model);
+  if (!reset && (!selected || !selected.efforts.includes(effort)))
+    return res.status(400).json({ error: 'Invalid model or reasoning effort' });
+  try {
+    if (reset) {
+      await conversationModelConfig(conversation, 'reset');
+      await conversationModelConfig(conversation, 'reset', null, null, 'runtime');
+      res.json(await conversationModelConfig(conversation, 'get'));
+    } else res.json(await conversationModelConfig(conversation, 'set', model, effort));
+  }
+  catch (error) { res.status(400).json({ error: error.message }); }
 });
 
 app.patch('/api/conversations/:id', (req, res) => {

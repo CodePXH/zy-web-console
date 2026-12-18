@@ -1051,3 +1051,36 @@ header h1 {
   .dashboard-summary { grid-template-columns: 1fr; }
   .usage-summary { grid-template-columns: 1fr; }
 }
+
+button.model-info { cursor: pointer; font-family: inherit; }
+button.model-info:hover { border-color: var(--accent); }
+.model-dialog { position: fixed; inset: auto; margin: 0; width: min(360px, calc(100vw - 1.5rem)); max-height: calc(100vh - 7rem); overflow: visible; box-shadow: 0 16px 40px rgba(0,0,0,.35); border: 1px solid var(--border-color); border-radius: .7rem; background: var(--bg-secondary); color: var(--text-primary); padding: 1.25rem; }
+.model-dialog::before { content: ''; position: absolute; top: -7px; left: var(--popover-arrow-left, 50%); width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg); background: var(--bg-secondary); border-left: 1px solid var(--border-color); border-top: 1px solid var(--border-color); }
+.model-dialog form, .model-dialog label { display: grid; gap: .65rem; }
+.model-dialog form { max-height: calc(100vh - 9rem); overflow-y: auto; }
+.model-dialog label { margin: .8rem 0; }
+.model-dialog input, .model-dialog select { padding: .55rem; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: .4rem; }
+.model-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.model-dialog-actions button {
+  min-height: 36px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border-color);
+  border-radius: .5rem;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.model-dialog-actions button:hover { border-color: var(--accent); background: var(--bg-secondary); }
+.model-dialog-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.model-dialog-actions button:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .2); }
+.model-dialog-actions button[type="submit"] { background: var(--accent); border-color: var(--accent); color: #0f1923; font-weight: 650; }
+.model-dialog-actions button[type="submit"]:hover { background: color-mix(in srgb, var(--accent) 85%, white); }
+.model-dialog-actions #model-inherit { margin-right: auto; background: transparent; color: var(--text-secondary); }
+.model-dialog-actions #model-inherit:hover { color: var(--accent); background: var(--bg-tertiary); }
+.model-dialog-actions button:disabled { opacity: .5; cursor: not-allowed; }
+#model-error { color: #e97575; min-height: 1em; }
