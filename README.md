@@ -1,5 +1,14 @@
 # Zylos Console Customizations
 
+## Version branches
+
+- `develop/zylos-1.1.3`: development for Zylos 1.1.3 and later. New features and compatibility work target this branch, including conversation model selection, localized reasoning levels, and themed controls.
+- `master`: maintenance and development for Zylos versions earlier than 1.0.0. Created from the existing `main` history; newer Core changes must not be merged here wholesale.
+- `main`: retained unchanged as the existing repository line. It is not the target for new 1.1.3+ work.
+
+Create feature branches from the matching version branch and target pull requests to that same branch. Backport fixes individually only after checking compatibility. Zylos 1.0.0 through 1.1.2 is not assigned a development line by this policy.
+
+
 An upgrade-safe Zylos plugin marketplace for Web Console customizations and
 isolated project workspaces. The repository is organized as a monorepo so the
 existing installable plugin can stay stable while future control-plane and

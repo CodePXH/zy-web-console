@@ -3,7 +3,7 @@ name: Validate repository
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, master, develop/zylos-1.1.3]
 
 permissions:
   contents: read
