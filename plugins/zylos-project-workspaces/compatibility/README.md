@@ -3,7 +3,8 @@
 This plugin owns all locally developed Zylos console behavior:
 
 - project-scoped workspaces and Codex runner sessions;
-- project and conversation isolation in the Web Console and C4 dispatcher;
+- project and conversation ownership checks in the Web Console;
+- restricted-user routing, private model histories, and Linux sandboxed shell;
 - configured-model display, attachment preview fallback, persistent thinking state,
   per-conversation unsent message drafts, personal usage monitoring, and
   administrator-only user usage auditing;
@@ -27,7 +28,7 @@ conflicts.
 ```bash
 node /home/zylos-cm/plugins/zylos-project-workspaces/scripts/apply-overrides.mjs --check
 node /home/zylos-cm/plugins/zylos-project-workspaces/scripts/apply-overrides.mjs --apply
-pm2 reload web-console c4-dispatcher
+pm2 reload web-console
 ```
 
 `--check` is read-only. `--apply` creates a timestamped backup of only the
@@ -46,3 +47,10 @@ running project session directories, project-route selection, attachment
 scoping, and the absolute Node reply path. It does not read C4 message
 content. If it fails after an upgrade, do not restart or migrate project data;
 repair the compatibility break first and rerun the verifier.
+
+The modular Core session-group router is upstream-owned. The legacy dispatcher
+snapshots are historical and are no longer applied. Unrestricted accounts keep
+the installed Core routing behavior; they are not covered by restricted-user
+context isolation. Web Console overlays retain live node-context and bind-address
+fixes. Restricted model configuration is required before restricted chat works;
+missing configuration fails closed. See docs/RESTRICTED-USERS.md in the repository.

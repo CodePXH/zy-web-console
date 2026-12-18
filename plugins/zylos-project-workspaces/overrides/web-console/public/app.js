@@ -15,6 +15,8 @@ class ZylosConsole {
     this.statusDot = document.querySelector('.status-dot');
     this.statusText = document.querySelector('.status-text');
     this.modelInfoValue = document.querySelector('.model-info-value');
+    this.modelDialog = document.getElementById('model-dialog');
+    this.conversationModelConfig = null;
 
     this.lastMessageId = 0;
     this.ws = null;
@@ -39,6 +41,7 @@ class ZylosConsole {
 
     window.addEventListener('zylos:locale-change', () => {
       if (this.lastStatus) this.updateStatusDisplay(this.lastStatus);
+      if (this.availableModels) this.renderEffortOptions();
     });
 
     // Detect base path for API/WS calls (handles /console/ proxy)
@@ -179,6 +182,14 @@ class ZylosConsole {
     this.scrollBottomButton?.addEventListener('click', () => this.scrollToBottom(true));
     document.addEventListener('paste', (e) => this.handlePaste(e));
     this.newProjectButton.addEventListener('click', () => this.createProject());
+    document.getElementById('model-info').addEventListener('click', () => this.openModelDialog());
+    this.modelDialog.addEventListener('toggle', () => document.getElementById('model-info').setAttribute('aria-expanded', String(this.modelDialog.matches(':popover-open'))));
+    window.addEventListener('resize', () => this.positionModelPopover());
+    window.addEventListener('scroll', () => this.positionModelPopover(), true);
+    document.getElementById('conversation-model').addEventListener('change', () => this.renderEffortOptions());
+    document.getElementById('model-cancel').addEventListener('click', () => this.modelDialog.hidePopover());
+    document.getElementById('model-inherit').addEventListener('click', () => this.saveModelConfig(true));
+    document.getElementById('model-form').addEventListener('submit', (event) => { event.preventDefault(); this.saveModelConfig(false); });
     this.sidebarToggle?.addEventListener('click', () => {
       this.setSidebarOpen(!document.body.classList.contains('sidebar-open'));
     });
@@ -421,6 +432,7 @@ class ZylosConsole {
     if (this.currentConversation?.id === conversation.id) return;
     this.saveCurrentDraft();
     this.currentConversation = conversation;
+    this.loadModelConfig();
     this.lastMessageId = 0;
     this.hideThinkingIndicator();
     this.messagesContainer.textContent = '';
@@ -524,12 +536,14 @@ class ZylosConsole {
     this.lastStatus = status;
     this.statusDot.className = 'status-dot';
     this.agentState = status.state || 'unknown';
-    const { model, reasoningEffort } = status.modelInfo || {};
-    if (this.modelInfoValue) {
-      this.modelInfoValue.textContent = model ? `${model} · ${reasoningEffort || t('defaultReasoning')}` : t('unavailable');
-    }
+    this.renderModelInfo();
 
+    this.statusText.title = status.restricted && !status.ready ? t('restrictedSetupRequired') : '';
     switch (status.state) {
+      case 'unavailable':
+        this.statusDot.classList.add('busy');
+        this.statusText.textContent = status.restricted ? t('restrictedNotReady') : t('unavailable');
+        break;
       case 'busy':
         this.statusDot.classList.add('busy');
         this.statusText.textContent = t('busy');
@@ -546,6 +560,107 @@ class ZylosConsole {
       default:
         this.statusText.textContent = t('unknownStatus');
     }
+  }
+
+  renderModelInfo() {
+    const global = this.lastStatus?.modelInfo || {};
+    const configured = this.conversationModelConfig?.desired;
+    const model = configured?.mode === 'override' ? configured.model : global.model;
+    const effort = configured?.mode === 'override' ? configured.effort : global.reasoningEffort;
+    this.modelInfoValue.textContent = this.lastStatus?.restricted ? (global.model || t('modelNotConfigured'))
+      : model ? `${model} · ${['low', 'medium', 'high'].includes(effort) ? t(`reasoning_${effort}`) : (effort || t('defaultReasoning'))}` : t('unavailable');
+    document.getElementById('model-info').disabled = !this.currentConversation || this.lastStatus?.restricted;
+  }
+
+  async loadModelConfig() {
+    this.conversationModelConfig = null;
+    this.renderModelInfo();
+    if (!this.currentConversation || this.lastStatus?.restricted) return;
+    const conversationId = this.currentConversation.id;
+    try {
+      const response = await fetch(`${this.basePath}/api/conversations/${encodeURIComponent(conversationId)}/model?project_id=${encodeURIComponent(this.currentProject.id)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      if (this.currentConversation?.id === conversationId) { this.conversationModelConfig = data; this.renderModelInfo(); }
+    } catch (error) { console.error('Failed to load model settings:', error); }
+  }
+
+  renderEffortOptions(preferred = null) {
+    const model = this.availableModels.find(item => item.id === document.getElementById('conversation-model').value);
+    const select = document.getElementById('conversation-effort');
+    const previous = preferred || select.value;
+    select.textContent = '';
+    const efforts = ['low', 'medium', 'high'].filter(effort => model?.efforts.includes(effort));
+    for (const effort of efforts) {
+      const option = document.createElement('option');
+      option.value = effort;
+      option.textContent = t(`reasoning_${effort}`);
+      select.appendChild(option);
+    }
+    select.value = efforts.includes(previous) ? previous : (efforts.includes('medium') ? 'medium' : (efforts[0] || ''));
+  }
+
+  positionModelPopover() {
+    if (!this.modelDialog.matches(':popover-open')) return;
+    const button = document.getElementById('model-info').getBoundingClientRect();
+    const width = this.modelDialog.offsetWidth;
+    const left = Math.max(12, Math.min(button.right - width, window.innerWidth - width - 12));
+    this.modelDialog.style.left = `${left}px`;
+    this.modelDialog.style.top = `${button.bottom + 12}px`;
+    this.modelDialog.style.setProperty('--popover-arrow-left', `${Math.max(16, Math.min(width - 16, button.left + button.width / 2 - left))}px`);
+  }
+
+  async openModelDialog() {
+    if (!this.currentConversation || this.lastStatus?.restricted) return;
+    if (this.modelDialog.matches(':popover-open')) { this.modelDialog.hidePopover(); return; }
+    const errorElement = document.getElementById('model-error');
+    errorElement.textContent = '';
+    const select = document.getElementById('conversation-model');
+    select.textContent = '';
+    try {
+      const response = await fetch(`${this.basePath}/api/models`);
+      const models = await response.json();
+      if (!response.ok || !Array.isArray(models)) throw new Error(models.error || 'Could not load models');
+      this.availableModels = models;
+      for (const model of models) {
+        const option = document.createElement('option');
+        option.value = model.id;
+        option.textContent = model.name;
+        select.appendChild(option);
+      }
+      const global = this.lastStatus?.modelInfo || {};
+      const configured = this.conversationModelConfig?.desired;
+      const preferredModel = configured?.mode === 'override' ? configured.model : global.model;
+      if (models.some(item => item.id === preferredModel)) select.value = preferredModel;
+      this.renderEffortOptions(configured?.mode === 'override' ? configured.effort : global.reasoningEffort);
+      if (!models.length) errorElement.textContent = t('modelsUnavailable');
+    } catch (error) { errorElement.textContent = error.message; }
+    this.modelDialog.showPopover();
+    this.positionModelPopover();
+  }
+
+  async saveModelConfig(inherit) {
+    const conversation = this.currentConversation;
+    if (!conversation) return;
+    const payload = { projectId: this.currentProject.id, inherit };
+    if (!inherit) {
+      payload.model = document.getElementById('conversation-model').value.trim();
+      payload.effort = document.getElementById('conversation-effort').value;
+    }
+    const errorElement = document.getElementById('model-error');
+    errorElement.textContent = '';
+    try {
+      const response = await fetch(`${this.basePath}/api/conversations/${encodeURIComponent(conversation.id)}/model`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to save model settings');
+      if (this.currentConversation?.id === conversation.id) {
+        this.conversationModelConfig = data;
+        this.renderModelInfo();
+      }
+      this.modelDialog.hidePopover();
+    } catch (error) { errorElement.textContent = error.message; }
   }
 
   async loadConversations() {

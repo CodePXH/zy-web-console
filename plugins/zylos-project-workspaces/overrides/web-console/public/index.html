@@ -52,10 +52,10 @@
         <h1>Zylos Console</h1>
       </div>
       <div class="header-right">
-        <div class="model-info" id="model-info" title="Configured Codex model and reasoning effort" aria-label="Configured Codex model">
+        <button class="model-info" id="model-info" type="button" title="Conversation model and reasoning effort" aria-label="Conversation model settings">
           <span class="model-info-label" data-i18n="model">Model</span>
           <span class="model-info-value">Loading…</span>
-        </div>
+        </button>
         <div class="status" id="status">
           <span class="status-dot"></span>
           <span class="status-text">Connecting...</span>
@@ -71,6 +71,17 @@
       </div>
     </header>
 
+    <div id="model-dialog" class="model-dialog" popover="auto">
+      <form id="model-form">
+        <h2 data-i18n="conversationModel">Conversation model</h2>
+        <label><span data-i18n="model">Model</span><select id="conversation-model" required></select></label>
+        <label><span data-i18n="reasoningEffort">Reasoning effort</span><select id="conversation-effort">
+          <option value="low" data-i18n="reasoning_low">Low</option><option value="medium" data-i18n="reasoning_medium">Medium</option><option value="high" data-i18n="reasoning_high">High</option>
+        </select></label>
+        <p id="model-error" role="alert"></p>
+        <div class="model-dialog-actions"><button id="model-inherit" type="button" data-i18n="useGlobalModel">Use global settings</button><button type="button" id="model-cancel" data-i18n="cancel">Cancel</button><button type="submit" data-i18n="save">Save</button></div>
+      </form>
+    </div>
     <main class="chat-container" id="chat-container">
       <div class="messages" id="messages">
         <!-- Messages will be inserted here -->
@@ -114,7 +125,7 @@
       <form id="create-user-form" class="create-user-form">
         <input id="new-username" placeholder="Username" required>
         <input id="new-password" type="password" placeholder="Password (at least 10 characters)" required>
-        <select id="new-role"><option value="user">User</option><option value="admin">Administrator</option></select>
+        <select id="new-role"><option value="restricted" data-i18n="restrictedUser">Restricted user</option><option value="user">User</option><option value="admin">Administrator</option></select>
         <button type="submit">Create account</button>
       </form>
       <p class="modal-error" id="account-error"></p>
